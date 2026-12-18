@@ -3036,6 +3036,44 @@
     }
   }
 
+  // ---------- Sao lưu / chuyển hồ sơ sang máy khác ----------
+  function encodeProfileCode(acc){
+    const json = JSON.stringify({type: 'btth-profile', version: 1, account: acc});
+    return btoa(encodeURIComponent(json));
+  }
+  function decodeProfileCode(code){
+    try {
+      const raw = String(code || '').replace(/\s+/g, '');
+      if(!raw) return null;
+      const data = JSON.parse(decodeURIComponent(atob(raw)));
+      if(data && data.type === 'btth-profile' && data.account && data.account.name) return data.account;
+    } catch(e) { /* mã hỏng */ }
+    return null;
+  }
+  function importProfile(acc){
+    if(!acc || !acc.name || !acc.tags) return {ok:false, error:'Mã hồ sơ không hợp lệ.'};
+    const id = acc.id || ('u' + Date.now().toString(36));
+    if(PROFILE_DB.accounts[id] && !confirm('Hồ sơ "' + acc.name + '" đã có trên máy này. Ghi đè bằng bản khôi phục?')){
+      return {ok:false, error:'Đã hủy khôi phục.'};
+    }
+    acc.id = id;
+    if(!acc.pet) acc.pet = {id:'cat', food:0, fed:0};
+    PROFILE_DB.accounts[id] = acc;
+    PROFILE_DB.activeId = id;
+    saveProfileDb();
+    return {ok:true};
+  }
+  function fallbackCopy(el, done){
+    if(!el) return;
+    try {
+      el.removeAttribute('readonly');
+      el.select();
+      const ok = document.execCommand && document.execCommand('copy');
+      el.setAttribute('readonly', 'readonly');
+      if(ok && done) done();
+    } catch(e) { /* bỏ qua */ }
+  }
+
   // Ghi nhận kết quả 1 câu vào hồ sơ (cập nhật thay thế nếu bé làm lại câu đó).
   function recordAnswer(q, status){
     const p = currentProfile();
@@ -3397,10 +3435,38 @@
         <div class="auth-actions">
           <button type="button" class="mini-btn" data-auth="progress">Xem báo cáo tiến độ</button>
           <button type="button" class="mini-btn alt" data-auth="switch">Đổi hồ sơ</button>
+          <button type="button" class="mini-btn alt" data-auth="backup">📦 Sao lưu / chuyển máy</button>
           <button type="button" class="mini-btn" data-auth="logout">Đăng xuất</button>
           <button type="button" class="mini-btn" data-auth="delete">Xóa hồ sơ</button>
         </div>
         <p class="auth-note" style="margin-top:12px;">Hồ sơ lưu trên máy này. Xóa dữ liệu trình duyệt sẽ mất tiến độ học.</p>`;
+      return;
+    }
+    if(authMode === 'backup' && p){
+      const code = encodeProfileCode(p);
+      body.innerHTML = `<p class="auth-note">Mã hồ sơ chứa toàn bộ tiến độ của <strong>${escapeHtml(p.name)}</strong>. Dán mã này vào máy khác (qua Zalo, ghi chú…) rồi chọn "Đăng nhập bằng mã hồ sơ" để học tiếp.</p>
+        <label class="auth-field">Mã hồ sơ của ${escapeHtml(p.name)}
+          <textarea id="backupCode" rows="5" readonly>${escapeHtml(code)}</textarea>
+        </label>
+        <div class="auth-actions">
+          <button type="button" class="mini-btn" id="copyCodeBtn" data-auth="copy-code">Sao chép mã</button>
+          <button type="button" class="mini-btn alt" data-auth="restore">Đăng nhập bằng mã khác</button>
+        </div>
+        <p class="auth-note">Chỉ chia sẻ mã này với người thân – ai có mã đều xem được tiến độ học.</p>`;
+      return;
+    }
+    if(authMode === 'restore'){
+      body.innerHTML = `<div class="auth-form">
+          <label class="auth-field">Dán mã hồ sơ
+            <textarea id="restoreText" rows="5" placeholder="Dán mã hồ sơ đã sao chép từ máy khác…"></textarea>
+          </label>
+          <p class="auth-error hidden" id="authError"></p>
+          <div class="auth-actions">
+            <button type="button" class="btn btn-primary btn-small" data-auth="do-restore">Đăng nhập</button>
+            <button type="button" class="mini-btn" data-auth="tab-login">Quay lại</button>
+          </div>
+          <p class="auth-note">Mã hồ sơ lấy từ nút "📦 Sao lưu / chuyển máy" trong trang hồ sơ trên máy đã có tài khoản.</p>
+        </div>`;
       return;
     }
     if(authMode === 'register'){
@@ -3451,9 +3517,13 @@
           <p class="auth-error hidden" id="authError"></p>
           <div class="auth-actions"><button type="button" class="btn btn-primary btn-small" data-auth="do-login">Đăng nhập</button></div>
           <p class="auth-note">Chọn hồ sơ ở trên rồi nhập mã PIN.</p>
+          <div class="auth-actions"><button type="button" class="mini-btn" data-auth="restore">📥 Đăng nhập bằng mã hồ sơ</button></div>
         </div>`
       : `<div class="progress-empty"><div class="empty-icon" aria-hidden="true">🙂</div><h3>Chưa có hồ sơ nào</h3><p>Tạo hồ sơ đầu tiên để bắt đầu theo dõi tiến độ.</p>
-          <div class="auth-actions" style="justify-content:center;"><button type="button" class="mini-btn" data-auth="tab-register">Tạo hồ sơ mới</button></div></div>`}`;
+          <div class="auth-actions" style="justify-content:center;">
+            <button type="button" class="mini-btn" data-auth="tab-register">Tạo hồ sơ mới</button>
+            <button type="button" class="mini-btn alt" data-auth="restore">Đăng nhập bằng mã hồ sơ</button>
+          </div></div>`}`;
   }
 
   function showAuthError(msg){
@@ -3508,6 +3578,23 @@
     else if(action === 'progress'){
       closeAccountModal();
       switchView('progress');
+    }
+    else if(action === 'backup'){ authMode = 'backup'; renderAccountModal(); }
+    else if(action === 'restore'){ authMode = 'restore'; renderAccountModal(); }
+    else if(action === 'copy-code'){
+      const ta = $('backupCode');
+      const done = () => { const btn = $('copyCodeBtn'); if(btn) btn.textContent = 'Đã sao chép ✓'; };
+      if(ta && navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(ta.value).then(done, () => fallbackCopy(ta, done));
+      } else fallbackCopy(ta, done);
+    }
+    else if(action === 'do-restore'){
+      const ta = $('restoreText');
+      const acc = decodeProfileCode(ta ? ta.value : '');
+      if(!acc){ showAuthError('Mã hồ sơ không hợp lệ. Bé kiểm tra lại nhé.'); return; }
+      const res = importProfile(acc);
+      if(!res.ok){ if(res.error !== 'Đã hủy khôi phục.') showAuthError(res.error); return; }
+      closeAccountModal(); updateAccountUI(); renderProgress();
     }
   }
 
