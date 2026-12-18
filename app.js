@@ -2256,6 +2256,7 @@
       if(e.key !== 'Enter') return;
       const id = e.target && e.target.id ? e.target.id : '';
       if(id === 'loginUser' || id === 'loginPass'){ e.preventDefault(); handleAuthAction('do-login', null); }
+      else if(id.indexOf('reset') === 0){ e.preventDefault(); handleAuthAction('do-reset', null); }
       else if(id.indexOf('reg') === 0){ e.preventDefault(); handleAuthAction('do-register', null); }
     });
     const progressContent = $('progressContent');
@@ -3508,6 +3509,33 @@
         </div>`;
       return;
     }
+    if(authMode === 'reset'){
+      const prefill = p ? escapeHtml(p.username || '') : '';
+      body.innerHTML = `<div class="auth-tabs">
+          <button type="button" class="auth-tab" data-auth="tab-login">Đăng nhập</button>
+          <button type="button" class="auth-tab" data-auth="tab-register">Tạo tài khoản</button>
+        </div>
+        <div class="auth-form">
+          <p class="auth-note">Nhập tên đăng nhập cần đặt lại mật khẩu. Vì dữ liệu chỉ lưu trên máy này nên bạn có thể tự đặt mật khẩu mới.</p>
+          <label class="auth-field">Tên đăng nhập
+            <input id="resetUser" type="text" maxlength="20" placeholder="Ví dụ: minh-an" value="${prefill}" autocapitalize="none" />
+          </label>
+          <div class="auth-row">
+            <label class="auth-field">Mật khẩu mới
+              <input id="resetPass" type="password" maxlength="30" placeholder="Ít nhất 4 ký tự" />
+            </label>
+            <label class="auth-field">Nhập lại
+              <input id="resetPass2" type="password" maxlength="30" placeholder="••••" />
+            </label>
+          </div>
+          <p class="auth-error hidden" id="authError"></p>
+          <div class="auth-actions">
+            <button type="button" class="btn btn-primary btn-small" data-auth="do-reset">Đặt lại mật khẩu</button>
+            <button type="button" class="mini-btn" data-auth="tab-login">Quay lại</button>
+          </div>
+        </div>`;
+      return;
+    }
     if(authMode === 'register'){
       body.innerHTML = `<div class="auth-tabs">
           <button type="button" class="auth-tab" data-auth="tab-login">Đăng nhập</button>
@@ -3559,6 +3587,7 @@
         <p class="auth-error hidden" id="authError"></p>
         <div class="auth-actions"><button type="button" class="btn btn-primary btn-small" data-auth="do-login">Đăng nhập</button></div>
         ${accounts.length ? `<p class="auth-note">Tài khoản có trên máy này: ${accounts.map(a => `<button type="button" class="link-btn" data-auth="fill-user" data-user="${escapeHtml(a.username || '')}">${escapeHtml(a.username || '')}</button>`).join(', ')}</p>` : ''}
+        <p class="auth-note"><button type="button" class="link-btn" data-auth="reset">Quên mật khẩu?</button></p>
         <div class="auth-actions"><button type="button" class="mini-btn" data-auth="restore">📥 Đăng nhập bằng mã hồ sơ</button></div>
       </div>`;
   }
@@ -3613,6 +3642,21 @@
     }
     else if(action === 'backup'){ authMode = 'backup'; renderAccountModal(); }
     else if(action === 'restore'){ authMode = 'restore'; renderAccountModal(); }
+    else if(action === 'reset'){ authMode = 'reset'; renderAccountModal(); }
+    else if(action === 'do-reset'){
+      const userEl = $('resetUser'), passEl = $('resetPass'), pass2El = $('resetPass2');
+      const username = userEl ? String(userEl.value || '').trim().toLowerCase() : '';
+      const pass = passEl ? passEl.value : '';
+      const acc = Object.values(PROFILE_DB.accounts).find(a => String(a.username || '').toLowerCase() === username);
+      if(!acc){ showAuthError('Không tìm thấy tài khoản có tên đăng nhập này trên máy.'); return; }
+      if(pass.length < 4){ showAuthError('Mật khẩu mới cần ít nhất 4 ký tự.'); return; }
+      if(pass2El && pass2El.value !== pass){ showAuthError('Hai lần nhập mật khẩu chưa giống nhau.'); return; }
+      acc.pass = passHash(pass);
+      PROFILE_DB.activeId = acc.id;
+      acc.lastActiveAt = Date.now();
+      saveProfileDb();
+      closeAccountModal(); updateAccountUI(); renderProgress();
+    }
     else if(action === 'copy-code'){
       const ta = $('backupCode');
       const done = () => { const btn = $('copyCodeBtn'); if(btn) btn.textContent = 'Đã sao chép ✓'; };
