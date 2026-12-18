@@ -1713,3 +1713,359 @@ body { font-size: 16px; }
   .pet-food-count { font-size: 13px; padding: 2px 8px; }
   .pet-grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
 }
+
+/* ===== 15. Thú cưng 3D hoạt hình (CSS) ===== */
+.pet3d {
+  position: relative;
+  width: 14em;
+  height: 13em;
+  font-size: 10px;
+  perspective: 60em;
+  flex-shrink: 0;
+}
+.pet3d-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 0.4em;
+  width: 9em;
+  height: 2em;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(60, 40, 20, 0.28), rgba(60, 40, 20, 0) 68%);
+  animation: pet3d-shadow 3.6s ease-in-out infinite;
+}
+@keyframes pet3d-shadow {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.9; }
+  50% { transform: translateX(-50%) scale(0.86); opacity: 0.6; }
+}
+.pet3d-body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: pet3d-idle 3.6s ease-in-out infinite;
+}
+@keyframes pet3d-idle {
+  0%, 100% { transform: translateY(0) rotateY(-7deg); }
+  50% { transform: translateY(-0.7em) rotateY(7deg); }
+}
+.pet3d-torso {
+  position: absolute;
+  left: 50%;
+  bottom: 1.6em;
+  width: 7.8em;
+  height: 6.6em;
+  margin-left: -3.9em;
+  border-radius: 46% 46% 42% 42%;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.55), transparent 42%),
+    radial-gradient(circle at 72% 82%, var(--fur2), transparent 62%),
+    var(--fur);
+  box-shadow: inset -0.5em -0.7em 1.2em rgba(0, 0, 0, 0.12), 0 0.6em 1.2em rgba(60, 40, 20, 0.12);
+}
+.pet3d-belly {
+  position: absolute;
+  left: 50%;
+  bottom: 0.3em;
+  width: 4.6em;
+  height: 4.4em;
+  margin-left: -2.3em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #fff, var(--belly) 72%);
+  opacity: 0.9;
+}
+.pet3d-head {
+  position: absolute;
+  left: 50%;
+  top: 0.6em;
+  width: 8.6em;
+  height: 7.4em;
+  margin-left: -4.3em;
+  border-radius: 48% 48% 46% 46%;
+  background:
+    radial-gradient(circle at 32% 22%, rgba(255, 255, 255, 0.6), transparent 40%),
+    radial-gradient(circle at 74% 84%, var(--fur2), transparent 64%),
+    var(--fur);
+  box-shadow: inset -0.4em -0.6em 1em rgba(0, 0, 0, 0.1);
+  transform: translateZ(2em);
+  transform-style: preserve-3d;
+  animation: pet3d-head 2.8s ease-in-out infinite;
+}
+@keyframes pet3d-head {
+  0%, 100% { transform: translateZ(2em) rotateZ(-2deg); }
+  50% { transform: translateZ(2em) rotateZ(2deg) translateY(-0.2em); }
+}
+.pet3d-face { position: absolute; inset: 0; z-index: 2; }
+
+/* Tai – mặc định tròn, mỗi con tùy biến bên dưới */
+.pet3d-ear {
+  position: absolute;
+  top: -1.5em;
+  width: 2.6em;
+  height: 2.8em;
+  background: var(--fur);
+  border-radius: 50% 50% 45% 45%;
+  box-shadow: inset 0 -0.5em 0.8em rgba(0, 0, 0, 0.12);
+}
+.pet3d-ear-l { left: 0.6em; transform: rotate(-14deg); }
+.pet3d-ear-r { right: 0.6em; transform: rotate(14deg); }
+
+/* Mắt, má, mũi, miệng */
+.pet3d-eye {
+  position: absolute;
+  top: 3.1em;
+  width: 1.1em;
+  height: 1.3em;
+  background: #2a2a33;
+  border-radius: 50%;
+  animation: pet3d-blink 4.6s infinite;
+}
+.pet3d-eye-l { left: 2.1em; }
+.pet3d-eye-r { right: 2.1em; }
+.pet3d-eye i {
+  position: absolute;
+  top: 0.15em;
+  left: 0.18em;
+  width: 0.4em;
+  height: 0.45em;
+  background: #fff;
+  border-radius: 50%;
+}
+@keyframes pet3d-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.08); }
+  97% { transform: scaleY(1); }
+}
+.pet3d-cheek {
+  position: absolute;
+  top: 4.3em;
+  width: 1.2em;
+  height: 0.7em;
+  background: rgba(255, 120, 140, 0.45);
+  border-radius: 50%;
+  filter: blur(0.1em);
+}
+.pet3d-cheek-l { left: 1em; }
+.pet3d-cheek-r { right: 1em; }
+.pet3d-nose {
+  position: absolute;
+  top: 4.1em;
+  left: 50%;
+  width: 1em;
+  height: 0.75em;
+  margin-left: -0.5em;
+  background: var(--accent);
+  border-radius: 50% 50% 42% 42%;
+}
+.pet3d-mouth {
+  position: absolute;
+  top: 4.75em;
+  left: 50%;
+  width: 1.7em;
+  height: 0.85em;
+  margin-left: -0.85em;
+  border: 0.2em solid transparent;
+  border-bottom-color: var(--accent);
+  border-radius: 0 0 50% 50%;
+}
+.pet3d-paw {
+  position: absolute;
+  bottom: 1.2em;
+  width: 2.4em;
+  height: 1.6em;
+  background: var(--fur);
+  border-radius: 50% 50% 45% 45%;
+  box-shadow: inset 0 -0.3em 0.5em rgba(0, 0, 0, 0.12);
+}
+.pet3d-paw-l { left: 2.5em; }
+.pet3d-paw-r { right: 2.5em; }
+.pet3d-tail {
+  position: absolute;
+  right: 0.2em;
+  bottom: 2.6em;
+  width: 3.2em;
+  height: 1.2em;
+  background: linear-gradient(90deg, var(--fur2), var(--fur));
+  border-radius: 1em;
+  transform-origin: left center;
+  animation: pet3d-tail 1.9s ease-in-out infinite;
+}
+@keyframes pet3d-tail {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(14deg); }
+}
+.pet3d-horn,
+.pet3d-beak,
+.pet3d-shell { display: none; }
+
+/* Bảng màu từng bạn thú cưng */
+.pet3d-cat { --fur: #f6b26b; --fur2: #e8913f; --belly: #ffe9d6; --inner: #ffd9b3; --accent: #5b4636; }
+.pet3d-dog { --fur: #c98a5b; --fur2: #a86b3f; --belly: #f6e6d6; --inner: #8a5432; --accent: #3d2b1f; }
+.pet3d-rabbit { --fur: #f7e8ee; --fur2: #e8cdd9; --belly: #fff7fa; --inner: #ffc2d4; --accent: #7a5a66; }
+.pet3d-panda { --fur: #ffffff; --fur2: #e8e8ec; --belly: #ffffff; --inner: #2b2b33; --accent: #2b2b33; }
+.pet3d-fox { --fur: #f2913d; --fur2: #d96f1e; --belly: #fff4e8; --inner: #5c3a24; --accent: #3a2415; }
+.pet3d-frog { --fur: #8fd06f; --fur2: #5fae43; --belly: #eafbe0; --inner: #c9f0b7; --accent: #2f6b22; }
+.pet3d-koala { --fur: #b9c4cc; --fur2: #93a1ac; --belly: #eef2f5; --inner: #e3eaef; --accent: #4a5560; }
+.pet3d-unicorn { --fur: #faf4ff; --fur2: #e2d3f5; --belly: #ffffff; --inner: #ffd6ea; --accent: #6b4a8a; }
+.pet3d-tiger { --fur: #f7a83c; --fur2: #e07b1e; --belly: #fff3dd; --inner: #ffd9ad; --accent: #4a2c12; }
+.pet3d-hamster { --fur: #eac39a; --fur2: #d9a96f; --belly: #fff3e4; --inner: #ffd7d0; --accent: #5a4330; }
+.pet3d-penguin { --fur: #4c5d70; --fur2: #35455a; --belly: #ffffff; --inner: #f2a33c; --accent: #1f2b3a; }
+.pet3d-turtle { --fur: #8fd06f; --fur2: #5fae43; --belly: #f3e6b8; --inner: #d9c98a; --accent: #2f6b22; }
+
+/* Đặc điểm riêng từng con */
+.pet3d-cat .pet3d-ear,
+.pet3d-tiger .pet3d-ear,
+.pet3d-fox .pet3d-ear {
+  height: 3em;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.pet3d-cat .pet3d-ear { background: linear-gradient(180deg, var(--fur), var(--fur2)); }
+.pet3d-tiger .pet3d-ear { background: linear-gradient(180deg, var(--fur), var(--fur2)); }
+.pet3d-fox .pet3d-ear { background: linear-gradient(180deg, var(--fur), var(--fur2)); }
+
+.pet3d-dog .pet3d-ear {
+  top: 0.8em;
+  width: 2.4em;
+  height: 4.6em;
+  border-radius: 50% 50% 60% 60%;
+  background: var(--fur2);
+}
+.pet3d-dog .pet3d-ear-l { left: -1.2em; transform: rotate(26deg); }
+.pet3d-dog .pet3d-ear-r { right: -1.2em; transform: rotate(-26deg); }
+
+.pet3d-rabbit .pet3d-ear {
+  top: -5em;
+  width: 2em;
+  height: 6em;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--fur), var(--inner));
+  box-shadow: inset 0 -1.4em 1em rgba(255, 182, 193, 0.45);
+}
+.pet3d-rabbit .pet3d-ear-l { left: 1.2em; transform: rotate(-10deg); }
+.pet3d-rabbit .pet3d-ear-r { right: 1.2em; transform: rotate(10deg); }
+.pet3d-rabbit .pet3d-tail { width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--belly); right: 0.6em; }
+
+.pet3d-panda .pet3d-ear { top: -1.2em; width: 3em; height: 3em; background: #2b2b33; }
+.pet3d-panda .pet3d-eye {
+  top: 2.2em;
+  width: 1.9em;
+  height: 2.2em;
+  background: #2b2b33;
+  animation: none;
+}
+.pet3d-panda .pet3d-eye-l { left: 1.1em; transform: rotate(-18deg); }
+.pet3d-panda .pet3d-eye-r { right: 1.1em; transform: rotate(18deg); }
+.pet3d-panda .pet3d-eye i { width: 0.55em; height: 0.6em; top: 0.6em; left: 0.55em; }
+
+.pet3d-koala .pet3d-ear {
+  top: -1.4em;
+  width: 3.6em;
+  height: 3.6em;
+  background: radial-gradient(circle at 50% 55%, var(--inner) 0 46%, var(--fur) 50%);
+  box-shadow: none;
+}
+.pet3d-koala .pet3d-ear-l { left: -0.6em; }
+.pet3d-koala .pet3d-ear-r { right: -0.6em; }
+
+.pet3d-frog .pet3d-ear { display: none; }
+.pet3d-frog .pet3d-eye {
+  top: -1.2em;
+  width: 2.4em;
+  height: 2.4em;
+  background: #fff;
+  box-shadow: inset 0 -0.2em 0.3em rgba(0, 0, 0, 0.12);
+  animation: none;
+}
+.pet3d-frog .pet3d-eye-l { left: 1.1em; }
+.pet3d-frog .pet3d-eye-r { right: 1.1em; }
+.pet3d-frog .pet3d-eye i { width: 0.9em; height: 0.9em; top: 0.6em; left: 0.75em; background: #2a2a33; }
+.pet3d-frog .pet3d-mouth { width: 3.2em; margin-left: -1.6em; }
+
+.pet3d-hamster .pet3d-ear { width: 2em; height: 2em; top: -1em; }
+.pet3d-hamster .pet3d-cheek { width: 1.6em; height: 1.1em; }
+
+.pet3d-unicorn .pet3d-horn {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: -2.6em;
+  width: 1.4em;
+  height: 3.2em;
+  margin-left: -0.7em;
+  background: linear-gradient(135deg, #ffe27a, #f2b223);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: rotate(8deg);
+  z-index: 3;
+}
+
+.pet3d-penguin .pet3d-ear { display: none; }
+.pet3d-penguin .pet3d-head {
+  background: radial-gradient(circle at 50% 62%, #fff 0 44%, transparent 45%), var(--fur);
+}
+.pet3d-penguin .pet3d-nose,
+.pet3d-penguin .pet3d-mouth { display: none; }
+.pet3d-penguin .pet3d-beak {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 4.3em;
+  width: 1.8em;
+  height: 1.2em;
+  margin-left: -0.9em;
+  background: linear-gradient(180deg, #ffc04d, #f09a1f);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.pet3d-penguin .pet3d-tail { width: 1.8em; height: 1em; }
+
+.pet3d-turtle .pet3d-shell {
+  display: block;
+  position: absolute;
+  left: -0.3em;
+  right: -0.3em;
+  top: -0.3em;
+  bottom: 0.2em;
+  border-radius: 50% 50% 44% 44%;
+  background:
+    radial-gradient(circle at 50% 45%, var(--inner) 0 18%, transparent 19%),
+    radial-gradient(circle at 24% 40%, var(--inner) 0 12%, transparent 13%),
+    radial-gradient(circle at 76% 40%, var(--inner) 0 12%, transparent 13%),
+    radial-gradient(circle at 30% 72%, var(--inner) 0 11%, transparent 12%),
+    radial-gradient(circle at 70% 72%, var(--inner) 0 11%, transparent 12%),
+    radial-gradient(circle at 50% 20%, #6b8f3a, #3f6b2a);
+  border: 0.35em solid #2f5222;
+  box-shadow: inset 0 -0.6em 1em rgba(0, 0, 0, 0.2);
+}
+.pet3d-turtle .pet3d-ear { display: none; }
+
+/* Biểu cảm khi ăn / khi vui */
+.pet-big.eating .pet3d-head { animation: pet3d-eat 0.7s ease; }
+@keyframes pet3d-eat {
+  0%, 100% { transform: translateZ(2em) rotateX(0) translateY(0); }
+  45% { transform: translateZ(2em) rotateX(-22deg) translateY(0.8em); }
+}
+.pet3d.happy .pet3d-body { animation: pet3d-happy 0.8s ease; }
+@keyframes pet3d-happy {
+  0%, 100% { transform: translateY(0) rotateY(0) scale(1); }
+  30% { transform: translateY(-2.2em) rotateY(0) scale(1.06); }
+  60% { transform: translateY(0) rotateY(0) scale(0.96); }
+}
+
+/* Kích thước theo từng vị trí */
+.pet-face { width: 56px; height: 54px; padding: 0; overflow: visible; }
+.pet-face .pet3d { font-size: 3.4px; }
+.pet-face .pet3d,
+.pet-option .pet3d { pointer-events: none; }
+.pet-stage .pet3d { font-size: 10.5px; margin: 0 auto; }
+.pet-option .pet3d { font-size: 2.7px; }
+.pet-option .pet3d-body,
+.pet-option .pet3d-head,
+.pet-option .pet3d-tail,
+.pet-option .pet3d-eye,
+.pet-option .pet3d-shadow { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pet3d-body,
+  .pet3d-head,
+  .pet3d-tail,
+  .pet3d-eye,
+  .pet3d-shadow { animation: none !important; }
+}

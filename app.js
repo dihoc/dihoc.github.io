@@ -2906,6 +2906,33 @@
     for(let i=0;i<PETS.length;i++){ if(PETS[i].id === id) return PETS[i]; }
     return PETS[0];
   }
+  // Vẽ thú cưng "3D" bằng CSS (khối cầu có chiều sâu, mắt, tai, đuôi chuyển động).
+  function petAvatarHtml(id){
+    const def = petById(id);
+    return `<div class="pet3d pet3d-${def.id}" role="img" aria-label="${escapeHtml(def.name)}">
+      <div class="pet3d-shadow"></div>
+      <div class="pet3d-body">
+        <div class="pet3d-tail"></div>
+        <div class="pet3d-torso"><span class="pet3d-belly"></span><span class="pet3d-shell"></span></div>
+        <div class="pet3d-paw pet3d-paw-l"></div>
+        <div class="pet3d-paw pet3d-paw-r"></div>
+        <div class="pet3d-head">
+          <div class="pet3d-ear pet3d-ear-l"></div>
+          <div class="pet3d-ear pet3d-ear-r"></div>
+          <div class="pet3d-horn"></div>
+          <div class="pet3d-beak"></div>
+          <div class="pet3d-face">
+            <div class="pet3d-eye pet3d-eye-l"><i></i></div>
+            <div class="pet3d-eye pet3d-eye-r"><i></i></div>
+            <div class="pet3d-cheek pet3d-cheek-l"></div>
+            <div class="pet3d-cheek pet3d-cheek-r"></div>
+            <div class="pet3d-nose"></div>
+            <div class="pet3d-mouth"></div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
   function ensurePet(p){
     if(!p) return null;
     if(!p.pet) p.pet = {id:'cat', food:0, fed:0};
@@ -2922,9 +2949,12 @@
     widget.classList.remove('hidden');
     const face = $('petFace');
     if(face){
-      face.textContent = def.emoji;
       face.setAttribute('aria-label', 'Thú cưng: ' + def.name);
       face.title = def.name + ' – bấm để chọn thú cưng khác';
+      if(face.dataset.pet !== def.id){
+        face.dataset.pet = def.id;
+        face.innerHTML = petAvatarHtml(def.id);
+      }
     }
     const count = $('petFoodCount');
     if(count){ count.textContent = def.food + ' ' + pet.food; count.title = 'Thức ăn dành cho ' + def.name; }
@@ -2936,6 +2966,12 @@
     void widget.offsetWidth;
     widget.classList.add('pet-pop');
     setTimeout(() => widget.classList.remove('pet-pop'), 900);
+    const face = $('petFace');
+    const avatar = (face && face.querySelector) ? face.querySelector('.pet3d') : null;
+    if(avatar){
+      avatar.classList.add('happy');
+      setTimeout(() => avatar.classList.remove('happy'), 900);
+    }
     const plus = document.createElement('span');
     plus.className = 'pet-plus';
     plus.textContent = '+1';
@@ -2951,7 +2987,7 @@
     const def = petById(pet.id);
     body.innerHTML = `
       <div class="pet-stage">
-        <div class="pet-big" id="petBig" aria-hidden="true">${def.emoji}</div>
+        <div class="pet-big" id="petBig">${petAvatarHtml(pet.id)}</div>
         <p class="pet-bubble">${escapeHtml(def.name)} ${pet.food > 0 ? 'đang chờ được cho ăn!' : 'đang đói bụng – bé làm bài đúng để nhận thức ăn nhé!'}</p>
         <div class="pet-meter">
           <span>${def.food} Thức ăn: <strong>${pet.food}</strong></span>
@@ -2960,8 +2996,8 @@
         <button type="button" class="btn btn-primary btn-small" id="feedPetBtn"${pet.food > 0 ? '' : ' disabled'}>${pet.food > 0 ? `Cho ăn 1 ${def.food}` : 'Chưa có thức ăn – hãy làm bài đúng nhé!'}</button>
       </div>
       <p class="auth-note">Mỗi câu trả lời đúng bé nhận 1 thức ăn. Chọn một bạn thú cưng yêu thích:</p>
-      <div class="pet-grid">${PETS.map(x => `<button type="button" class="pet-option${x.id === pet.id ? ' active' : ''}" data-pet="${x.id}">
-          <span class="po-emoji" aria-hidden="true">${x.emoji}</span><span class="po-name">${x.name}</span>
+      <div class="pet-grid">${PETS.map(x => `<button type="button" class="pet-option${x.id === pet.id ? ' active' : ''}" data-pet="${x.id}" title="${x.name}">
+          <span class="po-emoji" aria-hidden="true">${petAvatarHtml(x.id)}</span><span class="po-name">${x.name}</span>
         </button>`).join('')}</div>`;
   }
   function openPetPanel(){
