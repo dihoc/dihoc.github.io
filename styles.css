@@ -2067,6 +2067,60 @@ body { font-size: 16px; }
 .pet-option .pet3d-eye,
 .pet-option .pet3d-shadow { animation: none; }
 
+/* Trạng thái cảm xúc: đói (buồn, kêu) và có đồ ăn (vui vẻ) */
+.pet3d-bubble {
+  display: none;
+  position: absolute;
+  top: -2.2em;
+  right: -0.6em;
+  z-index: 4;
+  padding: 0.45em 0.9em;
+  font-size: 1.05em;
+  font-weight: 800;
+  color: #6b4a2a;
+  background: #fff;
+  border: 0.18em solid #f0dfc8;
+  border-radius: 1em;
+  box-shadow: 0 0.3em 0.8em rgba(70, 45, 20, 0.12);
+  animation: pet3d-bubble 5s ease-in-out infinite;
+}
+.pet3d-bubble::after {
+  content: "";
+  position: absolute;
+  left: 1.2em;
+  bottom: -0.75em;
+  width: 1em;
+  height: 1em;
+  background: #fff;
+  border-right: 0.18em solid #f0dfc8;
+  border-bottom: 0.18em solid #f0dfc8;
+  transform: rotate(45deg);
+  border-bottom-right-radius: 0.25em;
+}
+.pet-stage .pet3d-bubble { display: block; }
+@keyframes pet3d-bubble {
+  0%, 100% { opacity: 0; transform: translateY(0.4em) scale(0.9); }
+  8%, 22% { opacity: 1; transform: translateY(0) scale(1); }
+  30% { opacity: 0; transform: translateY(-0.2em) scale(1); }
+}
+.pet3d.pet-hungry .pet3d-eye { height: 0.75em; top: 3.55em; border-radius: 50% 50% 40% 40%; }
+.pet3d.pet-hungry .pet3d-eye i { top: 0.05em; }
+.pet3d.pet-hungry .pet3d-mouth {
+  top: 4.95em;
+  border-bottom-color: transparent;
+  border-top: 0.2em solid var(--accent);
+  border-radius: 50% 50% 0 0;
+}
+.pet3d.pet-hungry .pet3d-ear-l { transform: rotate(-42deg) translateY(0.5em); }
+.pet3d.pet-hungry .pet3d-ear-r { transform: rotate(42deg) translateY(0.5em); }
+.pet3d.pet-hungry .pet3d-body { animation-duration: 4.6s; }
+.pet3d.pet-hungry .pet3d-shadow { opacity: 0.55; }
+.pet3d.pet-hungry .pet3d-cheek { opacity: 0.35; }
+.pet3d-panda.pet-hungry .pet3d-eye { height: 1.9em; top: 2.4em; }
+.pet3d-frog.pet-hungry .pet3d-eye { height: 2.2em; top: -1.1em; }
+.pet3d.pet-fed .pet3d-cheek { opacity: 1; }
+.pet3d.pet-fed .pet3d-body { animation-duration: 2.8s; }
+
 @media (prefers-reduced-motion: reduce) {
   .pet3d-body,
   .pet3d-head,

@@ -2922,27 +2922,30 @@
 
   // ---------- Thú cưng học tập ----------
   const PETS = [
-    {id:'cat', emoji:'🐱', name:'Mèo con', food:'🐟'},
-    {id:'dog', emoji:'🐶', name:'Cún con', food:'🦴'},
-    {id:'rabbit', emoji:'🐰', name:'Thỏ bông', food:'🥕'},
-    {id:'panda', emoji:'🐼', name:'Gấu trúc', food:'🎋'},
-    {id:'fox', emoji:'🦊', name:'Cáo nhỏ', food:'🍇'},
-    {id:'frog', emoji:'🐸', name:'Ếch xanh', food:'🍀'},
-    {id:'koala', emoji:'🐨', name:'Koala', food:'🍃'},
-    {id:'unicorn', emoji:'🦄', name:'Kỳ lân', food:'🍎'},
-    {id:'tiger', emoji:'🐯', name:'Hổ con', food:'🍖'},
-    {id:'hamster', emoji:'🐹', name:'Hamster', food:'🌰'},
-    {id:'penguin', emoji:'🐧', name:'Cánh cụt', food:'🐠'},
-    {id:'turtle', emoji:'🐢', name:'Rùa con', food:'🥬'}
+    {id:'cat', emoji:'🐱', name:'Mèo con', food:'🐟', sound:'Meo meo!'},
+    {id:'dog', emoji:'🐶', name:'Cún con', food:'🦴', sound:'Gâu gâu!'},
+    {id:'rabbit', emoji:'🐰', name:'Thỏ bông', food:'🥕', sound:'Thút thít…'},
+    {id:'panda', emoji:'🐼', name:'Gấu trúc', food:'🎋', sound:'Hừ hừ…'},
+    {id:'fox', emoji:'🦊', name:'Cáo nhỏ', food:'🍇', sound:'Hú hú!'},
+    {id:'frog', emoji:'🐸', name:'Ếch xanh', food:'🍀', sound:'Ộp ộp!'},
+    {id:'koala', emoji:'🐨', name:'Koala', food:'🍃', sound:'Ơ… ơ…'},
+    {id:'unicorn', emoji:'🦄', name:'Kỳ lân', food:'🍎', sound:'Hí hí!'},
+    {id:'tiger', emoji:'🐯', name:'Hổ con', food:'🍖', sound:'Gừ gừ!'},
+    {id:'hamster', emoji:'🐹', name:'Hamster', food:'🌰', sound:'Chít chít!'},
+    {id:'penguin', emoji:'🐧', name:'Cánh cụt', food:'🐠', sound:'Cạc cạc!'},
+    {id:'turtle', emoji:'🐢', name:'Rùa con', food:'🥬', sound:'Bụp… bụp…'}
   ];
   function petById(id){
     for(let i=0;i<PETS.length;i++){ if(PETS[i].id === id) return PETS[i]; }
     return PETS[0];
   }
   // Vẽ thú cưng "3D" bằng CSS (khối cầu có chiều sâu, mắt, tai, đuôi chuyển động).
-  function petAvatarHtml(id){
+  // mood: 'hungry' khi chưa có thức ăn (mặt buồn + kêu), 'fed' khi đã có thức ăn (vui vẻ).
+  function petAvatarHtml(id, mood){
     const def = petById(id);
-    return `<div class="pet3d pet3d-${def.id}" role="img" aria-label="${escapeHtml(def.name)}">
+    const hungry = mood === 'hungry';
+    return `<div class="pet3d pet3d-${def.id} ${hungry ? 'pet-hungry' : 'pet-fed'}" role="img" aria-label="${escapeHtml(def.name)}${hungry ? ' đang đói' : ' đang vui'}">
+      ${hungry ? `<div class="pet3d-bubble" aria-hidden="true">${escapeHtml(def.sound || '')}</div>` : ''}
       <div class="pet3d-shadow"></div>
       <div class="pet3d-body">
         <div class="pet3d-tail"></div>
@@ -2984,9 +2987,11 @@
     if(face){
       face.setAttribute('aria-label', 'Thú cưng: ' + def.name);
       face.title = def.name + ' – bấm để chọn thú cưng khác';
-      if(face.dataset.pet !== def.id){
+      const mood = pet.food > 0 ? 'fed' : 'hungry';
+      if(face.dataset.pet !== def.id || face.dataset.mood !== mood){
         face.dataset.pet = def.id;
-        face.innerHTML = petAvatarHtml(def.id);
+        face.dataset.mood = mood;
+        face.innerHTML = petAvatarHtml(def.id, mood);
       }
     }
     const count = $('petFoodCount');
@@ -3020,8 +3025,8 @@
     const def = petById(pet.id);
     body.innerHTML = `
       <div class="pet-stage">
-        <div class="pet-big" id="petBig">${petAvatarHtml(pet.id)}</div>
-        <p class="pet-bubble">${escapeHtml(def.name)} ${pet.food > 0 ? 'đang chờ được cho ăn!' : 'đang đói bụng – bé làm bài đúng để nhận thức ăn nhé!'}</p>
+        <div class="pet-big" id="petBig">${petAvatarHtml(pet.id, pet.food > 0 ? 'fed' : 'hungry')}</div>
+        <p class="pet-bubble">${escapeHtml(def.name)} ${pet.food > 0 ? 'đang vui vẻ chờ được cho ăn!' : `đang đói bụng kêu "${escapeHtml(def.sound || '')}" – bé làm bài đúng để nhận thức ăn nhé!`}</p>
         <div class="pet-meter">
           <span>${def.food} Thức ăn: <strong>${pet.food}</strong></span>
           <span>🍽️ Đã cho ăn: <strong>${pet.fed}</strong></span>
@@ -3030,7 +3035,7 @@
       </div>
       <p class="auth-note">Mỗi câu trả lời đúng bé nhận 1 thức ăn. Chọn một bạn thú cưng yêu thích:</p>
       <div class="pet-grid">${PETS.map(x => `<button type="button" class="pet-option${x.id === pet.id ? ' active' : ''}" data-pet="${x.id}" title="${x.name}">
-          <span class="po-emoji" aria-hidden="true">${petAvatarHtml(x.id)}</span><span class="po-name">${x.name}</span>
+          <span class="po-emoji" aria-hidden="true">${petAvatarHtml(x.id, 'fed')}</span><span class="po-name">${x.name}</span>
         </button>`).join('')}</div>`;
   }
   function openPetPanel(){
