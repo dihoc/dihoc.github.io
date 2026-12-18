@@ -2244,6 +2244,12 @@
       const btn = e.target.closest('[data-auth]');
       if(btn) handleAuthAction(btn.getAttribute('data-auth'), btn);
     });
+    if(accountBody) accountBody.addEventListener('keydown', (e) => {
+      if(e.key !== 'Enter') return;
+      const id = e.target && e.target.id ? e.target.id : '';
+      if(id === 'loginPin'){ e.preventDefault(); handleAuthAction('do-login', null); }
+      else if(id.indexOf('reg') === 0){ e.preventDefault(); handleAuthAction('do-register', null); }
+    });
     const progressContent = $('progressContent');
     if(progressContent) progressContent.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pa]');
@@ -3191,7 +3197,7 @@
       }
     }
     const nameInput = $('studentName');
-    if(nameInput && p && !nameInput.value) nameInput.value = p.name;
+    if(nameInput && p) nameInput.value = p.name;
   }
 
   function openAccountModal(mode){
@@ -3295,6 +3301,8 @@
       if(body && body.querySelectorAll){
         body.querySelectorAll('.auth-profile').forEach(b => b.classList.toggle('active', b.getAttribute('data-id') === authSelectedId));
       }
+      const pinEl = $('loginPin');
+      if(pinEl && pinEl.focus) pinEl.focus();
     }
     else if(action === 'do-login'){
       const pinEl = $('loginPin');

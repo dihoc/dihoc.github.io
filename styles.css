@@ -1572,3 +1572,83 @@ input[type="range"]::-moz-range-thumb {
   body.print-answers .q-answer { display: block !important; }
   .paper-footer { margin-top: 12px; }
 }
+
+/* ===== 13. Tinh chỉnh cỡ chữ cho dễ đọc ===== */
+body { font-size: 16px; }
+.muted { font-size: 15px; }
+.hint { font-size: 13px; }
+.preview-text { font-size: 15px; }
+.header-note { font-size: 13.5px; }
+.header-subnote { font-size: 12px; }
+.author-tag { font-size: 13.5px; }
+.lesson-focus-sub { font-size: 14.5px; }
+.lesson-block p,
+.lesson-block ol,
+.lesson-block ul { font-size: 15.5px; }
+.lesson-sub-body,
+.lesson-sub-body ul { font-size: 15px; }
+.lesson-sub-body .example-question { font-size: 14.5px; }
+.lesson-sub-body .example-answer { font-size: 14px; }
+.example-steps,
+.example-answer { font-size: 14.5px; }
+.example-mini { font-size: 14.5px; }
+.phrase-head code { font-size: 15px; }
+.phrase-head span { font-size: 14.5px; }
+.phrase-example,
+.phrase-explain { font-size: 14.5px; }
+.ex-vi { font-size: 14.5px; }
+.lesson-program-summary { font-size: 15.5px; }
+.program-table { font-size: 14px; }
+.program-table th { font-size: 13px; }
+.program-points { font-size: 14.5px; }
+.program-source { font-size: 13px !important; }
+.word-chip b { font-size: 15px; }
+.word-chip i { font-size: 13px; }
+.vocab-hint { font-size: 14.5px; }
+.vocab-meaning { font-size: 15px; }
+.paper-sub { font-size: 14.5px; }
+.q-text { font-size: 16.5px; }
+.q-tag { font-size: 12px; }
+.answer-input { font-size: 15px; }
+.btn-submit-q { font-size: 14px; }
+.q-status { font-size: 14px; }
+.manual-mark { font-size: 14px; }
+.q-answer { font-size: 14.5px; }
+.result-line { font-size: 15.5px; }
+.result-advice p,
+.advice-list { font-size: 15px; }
+.share-note { font-size: 13.5px; }
+.site-footer p { font-size: 14.5px; }
+.footer-small { font-size: 13px; }
+.auth-tab { font-size: 14.5px; }
+.auth-field { font-size: 14px; }
+.auth-field input,
+.auth-field select { font-size: 15px; }
+.auth-note { font-size: 13px; }
+.auth-error { font-size: 14px; }
+.profile-chip p { font-size: 13.5px; }
+.auth-profile .ap-grade { font-size: 13px; }
+.progress-empty p { font-size: 14.5px; }
+.progress-hero p { font-size: 14px; }
+.stat-card span { font-size: 12.5px; }
+.section-count { font-size: 12.5px; }
+.subject-bar-head { font-size: 14px; }
+.subject-bar-head em { font-size: 13px; }
+.subject-bar p { font-size: 13px; }
+.path-legend { font-size: 12px; }
+.week-chip { font-size: 12px; }
+.week-chip small { font-size: 10.5px; }
+.season-note { font-size: 13px; }
+.gap-info strong { font-size: 14.5px; }
+.gap-info span { font-size: 13px; }
+.gap-pct { font-size: 14px; }
+.suggest-card h4 { font-size: 15px; }
+.suggest-card p { font-size: 13.5px; }
+.mini-btn { font-size: 13px; }
+.session-row { font-size: 13.5px; }
+.account-grade { font-size: 12px; }
+@media (max-width: 560px) {
+  .q-text { font-size: 16px; }
+  .author-tag { font-size: 13px; }
+  .header-note { font-size: 12.5px; }
+}
