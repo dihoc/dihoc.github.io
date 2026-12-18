@@ -3221,6 +3221,7 @@
           <button type="button" class="mini-btn" data-auth="progress">Xem báo cáo tiến độ</button>
           <button type="button" class="mini-btn alt" data-auth="switch">Đổi hồ sơ</button>
           <button type="button" class="mini-btn" data-auth="logout">Đăng xuất</button>
+          <button type="button" class="mini-btn" data-auth="delete">Xóa hồ sơ</button>
         </div>
         <p class="auth-note" style="margin-top:12px;">Hồ sơ lưu trên máy này. Xóa dữ liệu trình duyệt sẽ mất tiến độ học.</p>`;
       return;
@@ -3311,6 +3312,13 @@
     }
     else if(action === 'logout'){
       logoutProfile(); closeAccountModal(); updateAccountUI(); renderProgress();
+    }
+    else if(action === 'delete'){
+      const cur = currentProfile();
+      if(cur && confirm('Xóa hồ sơ "' + cur.name + '" và toàn bộ tiến độ? Không hoàn tác được.')){
+        deleteProfile(cur.id);
+        closeAccountModal(); updateAccountUI(); renderProgress();
+      }
     }
     else if(action === 'switch'){
       authMode = 'login';
