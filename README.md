@@ -8,7 +8,7 @@
 
 - **3 môn học:** Toán, Tiếng Việt, Tiếng Anh – đủ 35 tuần học cho cả 5 khối lớp.
 - **Bài học** và **Bài tập** tách riêng thành hai thẻ: bài học có mục tiêu, quy tắc, ví dụ mẫu, lỗi thường gặp, mẹo nhớ; bài tập sinh đề ngẫu nhiên theo tuần, chủ đề hoặc kỳ thi (giữa kì, cuối kì, cuối năm).
-- **Hồ sơ học tập:** đăng ký / đăng nhập nhiều hồ sơ trên cùng máy (tên, lớp, ảnh đại diện, mã PIN), dữ liệu lưu trong trình duyệt; có thể **chuyển hồ sơ sang máy khác bằng mã hồ sơ** (sao lưu rồi dán mã để đăng nhập trên điện thoại/máy tính khác).
+- **Hồ sơ học tập:** đăng ký / đăng nhập bằng **tên đăng nhập + mật khẩu** (nhiều tài khoản trên cùng máy, kèm tên bé, lớp, ảnh đại diện), dữ liệu lưu trong trình duyệt; có thể **chuyển hồ sơ sang máy khác bằng mã hồ sơ** (sao lưu rồi dán mã để đăng nhập trên điện thoại/máy tính khác).
 - **Thú cưng học tập:** mỗi câu trả lời đúng nhận 1 thức ăn; bé chọn 1 trong 12 thú cưng 3D hoạt hình (mèo, cún, thỏ, gấu trúc…) có mắt nhấp nháy, đuôi vẫy và cho thú cưng ăn ngay trên màn hình.
 - **Báo cáo tiến độ (thẻ "Tiến độ"):** điểm theo từng môn, lộ trình 35 tuần (tuần đã xong / đang học / chưa học), danh sách **lỗ hổng tri thức** (mảng kiến thức đúng dưới 65%), **gợi ý nên học gì tiếp** và lịch sử các lượt làm đề.
 - **Tự chấm điểm:** nộp từng câu hoặc chấm tất cả, hiển thị điểm % và gợi ý phần cần ôn lại; câu tự luận có nút chấm thủ công cho phụ huynh.

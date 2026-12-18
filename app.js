@@ -2247,7 +2247,7 @@
     if(accountBody) accountBody.addEventListener('keydown', (e) => {
       if(e.key !== 'Enter') return;
       const id = e.target && e.target.id ? e.target.id : '';
-      if(id === 'loginPin'){ e.preventDefault(); handleAuthAction('do-login', null); }
+      if(id === 'loginUser' || id === 'loginPass'){ e.preventDefault(); handleAuthAction('do-login', null); }
       else if(id.indexOf('reg') === 0){ e.preventDefault(); handleAuthAction('do-register', null); }
     });
     const progressContent = $('progressContent');
@@ -2823,7 +2823,29 @@
   let currentView = 'lesson';
   let authMode = 'login';
   let authAvatar = '🦉';
-  let authSelectedId = '';
+
+  function slugUsername(name){
+    const base = normalize(name).replace(/\s+/g, '-').replace(/[^a-z0-9._-]/g, '').replace(/^[-._]+|[-._]+$/g, '');
+    return (base || 'hoc-sinh').slice(0, 20);
+  }
+  function uniqueUsername(base){
+    const root = base || 'hoc-sinh';
+    const taken = new Set(Object.values(PROFILE_DB.accounts).map(a => String(a.username || '').toLowerCase()));
+    let u = root;
+    let n = 2;
+    while(taken.has(u)){ u = (root + '-' + n).slice(0, 22); n++; }
+    return u;
+  }
+  // Tài khoản tạo từ bản cũ (chỉ có tên + PIN) được chuyển sang tên đăng nhập + mật khẩu.
+  function migrateProfiles(){
+    let changed = false;
+    Object.values(PROFILE_DB.accounts).forEach(acc => {
+      if(!acc.username){ acc.username = uniqueUsername(slugUsername(acc.name)); changed = true; }
+      if(!acc.pass && acc.pin){ acc.pass = acc.pin; delete acc.pin; changed = true; }
+      if(!acc.pet){ acc.pet = {id:'cat', food:0, fed:0}; changed = true; }
+    });
+    if(changed) saveProfileDb();
+  }
 
   function loadProfileDb(){
     try {
@@ -2833,6 +2855,7 @@
         if(db && db.accounts) PROFILE_DB = Object.assign({ version: 1, activeId: '', accounts: {} }, db);
       }
     } catch(e) { /* dữ liệu hỏng hoặc trình duyệt chặn localStorage */ }
+    migrateProfiles();
   }
   function saveProfileDb(){
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(PROFILE_DB)); } catch(e) { /* bỏ qua */ }
@@ -2841,9 +2864,9 @@
     const id = PROFILE_DB.activeId;
     return id && PROFILE_DB.accounts[id] ? PROFILE_DB.accounts[id] : null;
   }
-  function pinHash(pin){
+  function passHash(pass){
     let h = 5381;
-    const s = 'btth:' + String(pin);
+    const s = 'btth:' + String(pass);
     for(let i=0;i<s.length;i++) h = (((h << 5) + h) + s.charCodeAt(i)) >>> 0;
     return 'p' + h.toString(36);
   }
@@ -2852,15 +2875,17 @@
     return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
   }
 
-  function createProfile(name, pin, grade, avatar){
+  function createProfile(name, username, pass, grade, avatar){
     name = String(name || '').trim().slice(0, 24);
+    username = String(username || '').trim().toLowerCase();
     if(!name) return {ok:false, error:'Hãy nhập tên của bé.'};
-    if(!/^\d{4,6}$/.test(String(pin || ''))) return {ok:false, error:'Mã PIN cần 4–6 chữ số.'};
-    const dup = Object.values(PROFILE_DB.accounts).find(a => a.name.toLowerCase() === name.toLowerCase());
-    if(dup) return {ok:false, error:'Tên này đã có hồ sơ. Hãy đăng nhập hoặc chọn tên khác.'};
+    if(!/^[a-z0-9][a-z0-9._-]{2,19}$/.test(username)) return {ok:false, error:'Tên đăng nhập 3–20 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.'};
+    const dupUser = Object.values(PROFILE_DB.accounts).find(a => String(a.username || '').toLowerCase() === username);
+    if(dupUser) return {ok:false, error:'Tên đăng nhập này đã có người dùng. Hãy chọn tên khác.'};
+    if(String(pass || '').length < 4) return {ok:false, error:'Mật khẩu cần ít nhất 4 ký tự.'};
     const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     PROFILE_DB.accounts[id] = {
-      id, name, pin: pinHash(pin), grade: Number(grade) || 1, avatar: avatar || '🦉',
+      id, name, username, pass: passHash(pass), grade: Number(grade) || 1, avatar: avatar || '🦉',
       createdAt: Date.now(), lastActiveAt: Date.now(),
       days: {}, tags: {}, weeks: {}, sessions: [], lastSig: ''
     };
@@ -2868,11 +2893,11 @@
     saveProfileDb();
     return {ok:true, id};
   }
-  function loginProfile(id, pin){
-    const acc = PROFILE_DB.accounts[id];
-    if(!acc) return {ok:false, error:'Không tìm thấy hồ sơ.'};
-    if(acc.pin !== pinHash(pin)) return {ok:false, error:'Mã PIN chưa đúng. Bé thử lại nhé.'};
-    PROFILE_DB.activeId = id;
+  function loginProfile(username, pass){
+    username = String(username || '').trim().toLowerCase();
+    const acc = Object.values(PROFILE_DB.accounts).find(a => String(a.username || '').toLowerCase() === username);
+    if(!acc || acc.pass !== passHash(pass)) return {ok:false, error:'Tên đăng nhập hoặc mật khẩu chưa đúng.'};
+    PROFILE_DB.activeId = acc.id;
     acc.lastActiveAt = Date.now();
     saveProfileDb();
     return {ok:true};
@@ -3057,6 +3082,8 @@
       return {ok:false, error:'Đã hủy khôi phục.'};
     }
     acc.id = id;
+    if(!acc.username) acc.username = uniqueUsername(slugUsername(acc.name));
+    if(!acc.pass && acc.pin){ acc.pass = acc.pin; delete acc.pin; }
     if(!acc.pet) acc.pet = {id:'cat', food:0, fed:0};
     PROFILE_DB.accounts[id] = acc;
     PROFILE_DB.activeId = id;
@@ -3413,8 +3440,6 @@
   function openAccountModal(mode){
     authMode = mode || (currentProfile() ? 'profile' : 'login');
     authAvatar = (currentProfile() && currentProfile().avatar) || '🦉';
-    const accounts = Object.values(PROFILE_DB.accounts);
-    authSelectedId = PROFILE_DB.activeId || (accounts[0] ? accounts[0].id : '');
     const modal = $('accountModal');
     if(modal) modal.classList.remove('hidden');
     renderAccountModal();
@@ -3473,58 +3498,56 @@
     if(authMode === 'register'){
       body.innerHTML = `<div class="auth-tabs">
           <button type="button" class="auth-tab" data-auth="tab-login">Đăng nhập</button>
-          <button type="button" class="auth-tab active" data-auth="tab-register">Tạo hồ sơ mới</button>
+          <button type="button" class="auth-tab active" data-auth="tab-register">Tạo tài khoản</button>
         </div>
         <div class="auth-form">
+          <div class="auth-row">
+            <label class="auth-field">Tên đăng nhập
+              <input id="regUser" type="text" maxlength="20" placeholder="Ví dụ: minh-an" autocomplete="username" autocapitalize="none" />
+            </label>
+            <label class="auth-field">Lớp
+              <select id="regGrade">${[1,2,3,4,5].map(g => `<option value="${g}"${g === state.grade ? ' selected' : ''}>Lớp ${g}</option>`).join('')}</select>
+            </label>
+          </div>
           <label class="auth-field">Tên của bé
             <input id="regName" type="text" maxlength="24" placeholder="Ví dụ: Minh An" autocomplete="off" />
           </label>
           <div class="auth-row">
-            <label class="auth-field">Lớp
-              <select id="regGrade">${[1,2,3,4,5].map(g => `<option value="${g}"${g === state.grade ? ' selected' : ''}>Lớp ${g}</option>`).join('')}</select>
+            <label class="auth-field">Mật khẩu
+              <input id="regPass" type="password" maxlength="30" placeholder="Ít nhất 4 ký tự" autocomplete="new-password" />
             </label>
-            <label class="auth-field">Mã PIN (4–6 số)
-              <input id="regPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
+            <label class="auth-field">Nhập lại mật khẩu
+              <input id="regPass2" type="password" maxlength="30" placeholder="••••" autocomplete="new-password" />
             </label>
           </div>
-          <label class="auth-field">Nhập lại mã PIN
-            <input id="regPin2" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
-          </label>
           <div class="auth-field">Ảnh đại diện
             <div class="avatar-pick">${AVATARS.map(a => `<button type="button" class="avatar-option${a === authAvatar ? ' active' : ''}" data-avatar="${a}">${a}</button>`).join('')}</div>
           </div>
           <p class="auth-error hidden" id="authError"></p>
           <div class="auth-actions">
-            <button type="button" class="btn btn-primary btn-small" data-auth="do-register">Tạo hồ sơ</button>
+            <button type="button" class="btn btn-primary btn-small" data-auth="do-register">Tạo tài khoản</button>
           </div>
-          <p class="auth-note">Hồ sơ được lưu trên chính máy này (trình duyệt), không gửi lên mạng. Mã PIN chỉ để tránh mở nhầm, không phải bảo mật thật.</p>
+          <p class="auth-note">Tài khoản được lưu trên chính máy này (trình duyệt), không gửi lên mạng. Hãy ghi nhớ tên đăng nhập và mật khẩu của bé.</p>
         </div>`;
       return;
     }
     const accounts = Object.values(PROFILE_DB.accounts);
     body.innerHTML = `<div class="auth-tabs">
         <button type="button" class="auth-tab active" data-auth="tab-login">Đăng nhập</button>
-        <button type="button" class="auth-tab" data-auth="tab-register">Tạo hồ sơ mới</button>
+        <button type="button" class="auth-tab" data-auth="tab-register">Tạo tài khoản</button>
       </div>
-      ${accounts.length ? `<div class="auth-list">${accounts.map(a => `<button type="button" class="auth-profile${a.id === authSelectedId ? ' active' : ''}" data-auth="pick" data-id="${a.id}">
-          <span class="ap-avatar" aria-hidden="true">${escapeHtml(a.avatar || '🦉')}</span>
-          <span class="ap-name">${escapeHtml(a.name)}</span>
-          <span class="ap-grade">Lớp ${a.grade}</span>
-        </button>`).join('')}</div>
-        <div class="auth-form">
-          <label class="auth-field">Mã PIN
-            <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
-          </label>
-          <p class="auth-error hidden" id="authError"></p>
-          <div class="auth-actions"><button type="button" class="btn btn-primary btn-small" data-auth="do-login">Đăng nhập</button></div>
-          <p class="auth-note">Chọn hồ sơ ở trên rồi nhập mã PIN.</p>
-          <div class="auth-actions"><button type="button" class="mini-btn" data-auth="restore">📥 Đăng nhập bằng mã hồ sơ</button></div>
-        </div>`
-      : `<div class="progress-empty"><div class="empty-icon" aria-hidden="true">🙂</div><h3>Chưa có hồ sơ nào</h3><p>Tạo hồ sơ đầu tiên để bắt đầu theo dõi tiến độ.</p>
-          <div class="auth-actions" style="justify-content:center;">
-            <button type="button" class="mini-btn" data-auth="tab-register">Tạo hồ sơ mới</button>
-            <button type="button" class="mini-btn alt" data-auth="restore">Đăng nhập bằng mã hồ sơ</button>
-          </div></div>`}`;
+      <div class="auth-form">
+        <label class="auth-field">Tên đăng nhập
+          <input id="loginUser" type="text" maxlength="20" placeholder="Ví dụ: minh-an" autocomplete="username" autocapitalize="none" />
+        </label>
+        <label class="auth-field">Mật khẩu
+          <input id="loginPass" type="password" maxlength="30" placeholder="••••" autocomplete="current-password" />
+        </label>
+        <p class="auth-error hidden" id="authError"></p>
+        <div class="auth-actions"><button type="button" class="btn btn-primary btn-small" data-auth="do-login">Đăng nhập</button></div>
+        ${accounts.length ? `<p class="auth-note">Tài khoản có trên máy này: ${accounts.map(a => `<button type="button" class="link-btn" data-auth="fill-user" data-user="${escapeHtml(a.username || '')}">${escapeHtml(a.username || '')}</button>`).join(', ')}</p>` : ''}
+        <div class="auth-actions"><button type="button" class="mini-btn" data-auth="restore">📥 Đăng nhập bằng mã hồ sơ</button></div>
+      </div>`;
   }
 
   function showAuthError(msg){
@@ -3537,26 +3560,23 @@
   function handleAuthAction(action, el){
     if(action === 'tab-login'){ authMode = 'login'; renderAccountModal(); }
     else if(action === 'tab-register'){ authMode = 'register'; renderAccountModal(); }
-    else if(action === 'pick'){
-      authSelectedId = el.getAttribute('data-id') || '';
-      const body = $('accountBody');
-      if(body && body.querySelectorAll){
-        body.querySelectorAll('.auth-profile').forEach(b => b.classList.toggle('active', b.getAttribute('data-id') === authSelectedId));
-      }
-      const pinEl = $('loginPin');
-      if(pinEl && pinEl.focus) pinEl.focus();
+    else if(action === 'fill-user'){
+      const u = $('loginUser');
+      if(u) u.value = el.getAttribute('data-user') || '';
+      const pw = $('loginPass');
+      if(pw && pw.focus) pw.focus();
     }
     else if(action === 'do-login'){
-      const pinEl = $('loginPin');
-      const res = loginProfile(authSelectedId, pinEl ? pinEl.value : '');
+      const userEl = $('loginUser'), passEl = $('loginPass');
+      const res = loginProfile(userEl ? userEl.value : '', passEl ? passEl.value : '');
       if(!res.ok){ showAuthError(res.error); return; }
       closeAccountModal(); updateAccountUI(); renderProgress();
     }
     else if(action === 'do-register'){
-      const nameEl = $('regName'), gradeEl = $('regGrade'), pinEl = $('regPin'), pin2El = $('regPin2');
-      const pin = pinEl ? pinEl.value : '';
-      if(pin2El && pin2El.value !== pin){ showAuthError('Hai lần nhập mã PIN chưa giống nhau.'); return; }
-      const res = createProfile(nameEl ? nameEl.value : '', pin, gradeEl ? gradeEl.value : state.grade, authAvatar);
+      const nameEl = $('regName'), userEl = $('regUser'), gradeEl = $('regGrade'), passEl = $('regPass'), pass2El = $('regPass2');
+      const pass = passEl ? passEl.value : '';
+      if(pass2El && pass2El.value !== pass){ showAuthError('Hai lần nhập mật khẩu chưa giống nhau.'); return; }
+      const res = createProfile(nameEl ? nameEl.value : '', userEl ? userEl.value : '', pass, gradeEl ? gradeEl.value : state.grade, authAvatar);
       if(!res.ok){ showAuthError(res.error); return; }
       closeAccountModal(); updateAccountUI(); renderProgress();
     }
@@ -3572,8 +3592,6 @@
     }
     else if(action === 'switch'){
       authMode = 'login';
-      const accounts = Object.values(PROFILE_DB.accounts);
-      authSelectedId = accounts[0] ? accounts[0].id : '';
       renderAccountModal();
     }
     else if(action === 'progress'){
