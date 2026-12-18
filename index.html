@@ -30,6 +30,9 @@
       <p class="header-note">Chương trình GDPT 2026 • Lớp 1–5</p>
       <p class="header-subnote">Cập nhật theo Thông tư 101/2026/TT-BGDĐT</p>
       <p class="author-tag" title="Tác giả biên soạn nội dung và hệ thống bài tập">👨‍🏫 Tác giả: <strong>Giáo sư Dương Văn Sinh</strong></p>
+      <div class="account-bar" id="accountBar">
+        <button class="account-btn" id="accountBtn" type="button" aria-haspopup="dialog" aria-controls="accountModal">👤 Đăng nhập</button>
+      </div>
     </div>
   </header>
 
@@ -139,6 +142,9 @@
       </button>
       <button class="view-tab" id="tabExercise" role="tab" aria-selected="false" type="button">
         <span class="view-tab-icon">✏️</span><span>Bài tập</span>
+      </button>
+      <button class="view-tab" id="tabProgress" role="tab" aria-selected="false" type="button">
+        <span class="view-tab-icon">📊</span><span>Tiến độ</span>
       </button>
     </nav>
 
@@ -316,7 +322,33 @@
         </div>
       </section>
     </div>
+    <!-- ===== 4. Tiến độ học tập ===== -->
+    <div id="progressView" class="view-panel hidden" role="tabpanel" aria-labelledby="tabProgress">
+      <section class="card progress-card" aria-labelledby="progress-title">
+        <header class="card-header">
+          <div class="card-header-left">
+            <span class="card-icon progress-badge" aria-hidden="true">📊</span>
+            <div>
+              <h2 id="progress-title">Tiến độ học tập</h2>
+              <p class="muted" id="progressMeta">Theo dõi con đang học tới đâu, lỗ hổng kiến thức ở đâu và nên học gì tiếp.</p>
+            </div>
+          </div>
+        </header>
+        <div id="progressContent" class="progress-content" aria-live="polite"></div>
+      </section>
+    </div>
   </main>
+
+  <!-- ===== Hộp thoại hồ sơ học tập ===== -->
+  <div class="modal-backdrop hidden" id="accountModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+      <header class="modal-head">
+        <h2 id="accountModalTitle">Hồ sơ học tập</h2>
+        <button class="modal-close" id="accountClose" type="button" aria-label="Đóng">✕</button>
+      </header>
+      <div id="accountBody" class="modal-body"></div>
+    </div>
+  </div>
 
   <footer class="site-footer">
     <p class="footer-author">👨‍🏫 Tác giả: <strong>Giáo sư Dương Văn Sinh</strong> — Biên soạn nội dung bài học, hệ thống bài tập và ứng dụng học tập tiểu học.</p>

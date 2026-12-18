@@ -8,6 +8,8 @@
 
 - **3 môn học:** Toán, Tiếng Việt, Tiếng Anh – đủ 35 tuần học cho cả 5 khối lớp.
 - **Bài học** và **Bài tập** tách riêng thành hai thẻ: bài học có mục tiêu, quy tắc, ví dụ mẫu, lỗi thường gặp, mẹo nhớ; bài tập sinh đề ngẫu nhiên theo tuần, chủ đề hoặc kỳ thi (giữa kì, cuối kì, cuối năm).
+- **Hồ sơ học tập:** đăng ký / đăng nhập nhiều hồ sơ trên cùng máy (tên, lớp, ảnh đại diện, mã PIN), dữ liệu lưu trong trình duyệt.
+- **Báo cáo tiến độ (thẻ "Tiến độ"):** điểm theo từng môn, lộ trình 35 tuần (tuần đã xong / đang học / chưa học), danh sách **lỗ hổng tri thức** (mảng kiến thức đúng dưới 65%), **gợi ý nên học gì tiếp** và lịch sử các lượt làm đề.
 - **Tự chấm điểm:** nộp từng câu hoặc chấm tất cả, hiển thị điểm % và gợi ý phần cần ôn lại; câu tự luận có nút chấm thủ công cho phụ huynh.
 - **Học tiếng Anh:** từ vựng theo chủ đề, mẫu câu trọng tâm, giải thích cách ghép câu, phát âm bằng Web Speech API.
 - **Tiện ích:** in / lưu PDF, chia sẻ qua Zalo hoặc Web Share.
@@ -16,6 +18,8 @@
 ## Cách dùng
 
 Mở trực tiếp `index.html` bằng trình duyệt (Chrome, Edge, Firefox, Safari). Không cần build hay cài đặt phụ thuộc.
+
+> **Lưu ý dữ liệu:** hồ sơ và tiến độ học được lưu trong `localStorage` của trình duyệt trên chính máy đang dùng — không có máy chủ, không gửi lên mạng. Mở bằng `file://` một số trình duyệt có thể không lưu lâu dài; nên dùng địa chỉ HTTPS (ví dụ GitHub Pages) hoặc chạy qua web server cục bộ. Xóa dữ liệu trình duyệt sẽ xóa tiến độ.
 
 ## Cấu trúc
 

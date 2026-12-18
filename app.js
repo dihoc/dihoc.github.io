@@ -1850,6 +1850,7 @@
 
     q._result = result.status;
     q._user = val;
+    recordAnswer(q, result.status);
     return result.status;
   }
 
@@ -1864,6 +1865,7 @@
     if(!questions.length) return;
     questions.forEach((q,i) => { gradeQuestionAt(i, {force:true}); });
     recomputeFromState(false);
+    recordSession();
   }
 
   function applyManualMark(index, isCorrect){
@@ -1888,6 +1890,7 @@
       if(item) item.classList.add('reveal-answer');
       statusEl.classList.add('bad'); statusEl.textContent='❌ Phụ huynh xác nhận: Chưa đúng. Cần ôn lại.';
     }
+    recordAnswer(q, q._result);
     // recompute summary
     recomputeFromState(true);
   }
@@ -2140,6 +2143,7 @@
     $('previewText').textContent = text;
     renderVocabPanel();
     renderLesson();
+    if(currentView === 'progress') renderProgress();
   }
 
   function refreshTopicOptions(){
@@ -2217,8 +2221,34 @@
     const tabExercise = $('tabExercise');
     if(tabLesson) tabLesson.addEventListener('click', () => switchView('lesson'));
     if(tabExercise) tabExercise.addEventListener('click', () => switchView('exercise'));
+    const tabProgress = $('tabProgress');
+    if(tabProgress) tabProgress.addEventListener('click', () => switchView('progress'));
     const startPracticeBtn = $('startPracticeBtn');
     if(startPracticeBtn) startPracticeBtn.addEventListener('click', regenerate);
+
+    // hồ sơ học tập
+    const accountBtn = $('accountBtn');
+    if(accountBtn) accountBtn.addEventListener('click', () => openAccountModal());
+    const accountClose = $('accountClose');
+    if(accountClose) accountClose.addEventListener('click', closeAccountModal);
+    const accountModal = $('accountModal');
+    if(accountModal) accountModal.addEventListener('click', (e) => { if(e.target === accountModal) closeAccountModal(); });
+    const accountBody = $('accountBody');
+    if(accountBody) accountBody.addEventListener('click', (e) => {
+      const avatarBtn = e.target.closest('[data-avatar]');
+      if(avatarBtn){
+        authAvatar = avatarBtn.getAttribute('data-avatar') || '🦉';
+        accountBody.querySelectorAll('.avatar-option').forEach(b => b.classList.toggle('active', b.getAttribute('data-avatar') === authAvatar));
+        return;
+      }
+      const btn = e.target.closest('[data-auth]');
+      if(btn) handleAuthAction(btn.getAttribute('data-auth'), btn);
+    });
+    const progressContent = $('progressContent');
+    if(progressContent) progressContent.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pa]');
+      if(btn) handleProgressAction(btn.getAttribute('data-pa'), btn);
+    });
 
     // vocab
     const speakAllBtn = $('speakAllBtn'); if(speakAllBtn) speakAllBtn.addEventListener('click', speakAllWords);
@@ -2636,15 +2666,17 @@
   }
 
   function switchView(view){
-    const isLesson = view === 'lesson';
-    const tabLesson = $('tabLesson');
-    const tabExercise = $('tabExercise');
-    if (tabLesson){ tabLesson.classList.toggle('active', isLesson); tabLesson.setAttribute('aria-selected', String(isLesson)); }
-    if (tabExercise){ tabExercise.classList.toggle('active', !isLesson); tabExercise.setAttribute('aria-selected', String(!isLesson)); }
-    const lessonView = $('lessonView');
-    const exerciseView = $('exerciseView');
-    if (lessonView) lessonView.classList.toggle('hidden', !isLesson);
-    if (exerciseView) exerciseView.classList.toggle('hidden', isLesson);
+    const tabs = {lesson: 'tabLesson', exercise: 'tabExercise', progress: 'tabProgress'};
+    const panels = {lesson: 'lessonView', exercise: 'exerciseView', progress: 'progressView'};
+    Object.keys(tabs).forEach(v => {
+      const tab = $(tabs[v]);
+      const panel = $(panels[v]);
+      const on = v === view;
+      if(tab){ tab.classList.toggle('active', on); tab.setAttribute('aria-selected', String(on)); }
+      if(panel) panel.classList.toggle('hidden', !on);
+    });
+    currentView = view;
+    if(view === 'progress') renderProgress();
   }
 
   // ---------- Vocabulary & Pronunciation ----------
@@ -2762,6 +2794,600 @@
     next();
   }
 
+  // ---------- Hồ sơ học tập & tiến độ ----------
+  const PROFILE_KEY = 'btth_profiles_v1';
+  const AVATARS = ['🦉','🐱','🐶','🐰','🦊','🐼','🐸','🦄','🐯','🐨','🐵','🐧'];
+  const SUBJECT_ORDER = ['toan', 'tieng-viet', 'tieng-anh'];
+  let PROFILE_DB = { version: 1, activeId: '', accounts: {} };
+  let currentView = 'lesson';
+  let authMode = 'login';
+  let authAvatar = '🦉';
+  let authSelectedId = '';
+
+  function loadProfileDb(){
+    try {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      if(raw){
+        const db = JSON.parse(raw);
+        if(db && db.accounts) PROFILE_DB = Object.assign({ version: 1, activeId: '', accounts: {} }, db);
+      }
+    } catch(e) { /* dữ liệu hỏng hoặc trình duyệt chặn localStorage */ }
+  }
+  function saveProfileDb(){
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(PROFILE_DB)); } catch(e) { /* bỏ qua */ }
+  }
+  function currentProfile(){
+    const id = PROFILE_DB.activeId;
+    return id && PROFILE_DB.accounts[id] ? PROFILE_DB.accounts[id] : null;
+  }
+  function pinHash(pin){
+    let h = 5381;
+    const s = 'btth:' + String(pin);
+    for(let i=0;i<s.length;i++) h = (((h << 5) + h) + s.charCodeAt(i)) >>> 0;
+    return 'p' + h.toString(36);
+  }
+  function todayKey(d){
+    const dt = d || new Date();
+    return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+  }
+
+  function createProfile(name, pin, grade, avatar){
+    name = String(name || '').trim().slice(0, 24);
+    if(!name) return {ok:false, error:'Hãy nhập tên của bé.'};
+    if(!/^\d{4,6}$/.test(String(pin || ''))) return {ok:false, error:'Mã PIN cần 4–6 chữ số.'};
+    const dup = Object.values(PROFILE_DB.accounts).find(a => a.name.toLowerCase() === name.toLowerCase());
+    if(dup) return {ok:false, error:'Tên này đã có hồ sơ. Hãy đăng nhập hoặc chọn tên khác.'};
+    const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    PROFILE_DB.accounts[id] = {
+      id, name, pin: pinHash(pin), grade: Number(grade) || 1, avatar: avatar || '🦉',
+      createdAt: Date.now(), lastActiveAt: Date.now(),
+      days: {}, tags: {}, weeks: {}, sessions: [], lastSig: ''
+    };
+    PROFILE_DB.activeId = id;
+    saveProfileDb();
+    return {ok:true, id};
+  }
+  function loginProfile(id, pin){
+    const acc = PROFILE_DB.accounts[id];
+    if(!acc) return {ok:false, error:'Không tìm thấy hồ sơ.'};
+    if(acc.pin !== pinHash(pin)) return {ok:false, error:'Mã PIN chưa đúng. Bé thử lại nhé.'};
+    PROFILE_DB.activeId = id;
+    acc.lastActiveAt = Date.now();
+    saveProfileDb();
+    return {ok:true};
+  }
+  function logoutProfile(){
+    PROFILE_DB.activeId = '';
+    saveProfileDb();
+  }
+  function deleteProfile(id){
+    delete PROFILE_DB.accounts[id];
+    if(PROFILE_DB.activeId === id) PROFILE_DB.activeId = '';
+    saveProfileDb();
+  }
+
+  // Ghi nhận kết quả 1 câu vào hồ sơ (cập nhật thay thế nếu bé làm lại câu đó).
+  function recordAnswer(q, status){
+    const p = currentProfile();
+    if(!p || !q || !q._genKey) return;
+    if(status !== 'correct' && status !== 'wrong' && status !== 'manual') return;
+    if(status === 'manual' && !String(q._user || '').trim()) return;
+    const key = state.subject + '|' + state.grade + '|' + q._genKey;
+    const st = p.tags[key] || (p.tags[key] = {seen:0, correct:0, wrong:0, manual:0, label:'', lastAt:0});
+    const prev = q._rec;
+    if(!prev) st.seen++;
+    else if(prev.status === 'correct') st.correct--;
+    else if(prev.status === 'wrong') st.wrong--;
+    else if(prev.status === 'manual') st.manual--;
+    if(status === 'correct') st.correct++;
+    else if(status === 'wrong') st.wrong++;
+    else st.manual++;
+    if(q.tag) st.label = q.tag;
+    st.lastAt = Date.now();
+    q._rec = {key: key, status: status};
+    if(state.mode === 'week'){
+      const wkey = state.subject + '|' + state.grade + '|' + state.week;
+      const ws = p.weeks[wkey] || (p.weeks[wkey] = {seen:0, correct:0, wrong:0});
+      const wprev = q._recWeek;
+      if(!wprev) ws.seen++;
+      else if(wprev.status === 'correct') ws.correct--;
+      else if(wprev.status === 'wrong') ws.wrong--;
+      if(status === 'correct') ws.correct++;
+      else if(status === 'wrong') ws.wrong++;
+      q._recWeek = {key: wkey, status: status};
+    }
+    p.days[todayKey()] = true;
+    p.lastActiveAt = Date.now();
+    saveProfileDb();
+    if(currentView === 'progress') renderProgress();
+  }
+
+  function recordSession(){
+    const p = currentProfile();
+    if(!p) return;
+    const qs = state.lastQuestions || [];
+    if(!qs.length) return;
+    const tally = {total: qs.length, correct:0, wrong:0, manual:0};
+    qs.forEach(q => {
+      if(q._result === 'correct') tally.correct++;
+      else if(q._result === 'wrong') tally.wrong++;
+      else if(q._result === 'manual') tally.manual++;
+    });
+    if(!tally.correct && !tally.wrong && !tally.manual) return;
+    const sig = state.subject + '|' + state.mode + '|' + state.week + '|' + qs.map(q => q._result || '-').join('');
+    if(p.lastSig === sig) return;
+    p.lastSig = sig;
+    p.sessions.unshift(Object.assign({ts: Date.now(), subject: state.subject, grade: state.grade, mode: state.mode, week: state.week, topic: state.topic || ''}, tally));
+    if(p.sessions.length > 60) p.sessions.length = 60;
+    saveProfileDb();
+  }
+
+  function profileTotals(p){
+    const totals = {seen:0, correct:0, wrong:0, manual:0, bySubject: {}};
+    SUBJECT_ORDER.forEach(s => { totals.bySubject[s] = {seen:0, correct:0, wrong:0, manual:0}; });
+    Object.keys(p.tags || {}).forEach(key => {
+      const st = p.tags[key];
+      const subj = key.split('|')[0];
+      const acc = totals.bySubject[subj] || (totals.bySubject[subj] = {seen:0, correct:0, wrong:0, manual:0});
+      ['seen','correct','wrong','manual'].forEach(f => {
+        totals[f] += st[f] || 0;
+        acc[f] += st[f] || 0;
+      });
+    });
+    return totals;
+  }
+  function accuracyOf(st){
+    const graded = (st.correct || 0) + (st.wrong || 0);
+    return graded ? Math.round(((st.correct || 0) / graded) * 100) : 0;
+  }
+  function studyDays(p){ return Object.keys(p.days || {}).length; }
+  function streakDays(p){
+    const days = p.days || {};
+    const cur = new Date();
+    if(!days[todayKey(cur)]) cur.setDate(cur.getDate() - 1);
+    let n = 0;
+    while(days[todayKey(cur)]){ n++; cur.setDate(cur.getDate() - 1); }
+    return n;
+  }
+  function tagParts(key){
+    const parts = String(key).split('|');
+    return {subject: parts[0], grade: Number(parts[1]) || state.grade, tag: parts.slice(2).join('|')};
+  }
+  function weakTags(p, limit){
+    const rows = [];
+    Object.keys(p.tags || {}).forEach(key => {
+      const st = p.tags[key];
+      const graded = (st.correct || 0) + (st.wrong || 0);
+      if(graded < 3) return;
+      const pct = accuracyOf(st);
+      if(pct >= 65) return;
+      const info = tagParts(key);
+      rows.push(Object.assign({key, label: st.label || info.tag, correct: st.correct || 0, wrong: st.wrong || 0, graded, pct, lastAt: st.lastAt || 0}, info));
+    });
+    rows.sort((a, b) => a.pct - b.pct || b.graded - a.graded);
+    return limit ? rows.slice(0, limit) : rows;
+  }
+  function lessonTitleFor(subject, tag){
+    if(subject === 'tieng-anh'){
+      const keys = (EN_GUIDES.map || {})[tag] || [];
+      if(keys.length && EN_GUIDES.guides[keys[0]]) return EN_GUIDES.guides[keys[0]].title;
+      return VOCAB_LABEL[tag] || '';
+    }
+    const lesson = lessonForTag(subject, tag);
+    return lesson ? lesson.title : '';
+  }
+  function findTopicForTag(grade, subject, tag){
+    const map = (typeof TOPIC_TAG_MAP !== 'undefined' && TOPIC_TAG_MAP[grade + '|' + subject]) || null;
+    if(!map) return '';
+    const topics = getTopics(grade, subject);
+    for(let i=0;i<topics.length;i++){
+      const entry = map[normalize(topics[i])];
+      if(entry && entry.tags && entry.tags.includes(tag)) return topics[i];
+    }
+    return '';
+  }
+  function findWeekForTag(grade, subject, tag){
+    const sd = getSubjectData(grade, subject);
+    if(!sd) return 0;
+    for(let w=1; w<=35; w++){
+      const e = sd.weeks[String(w)];
+      if(e && e.tags && e.tags.includes(tag)) return w;
+    }
+    return 0;
+  }
+  function weekDone(ws){
+    if(!ws || ws.seen < 5) return false;
+    const graded = ws.correct + ws.wrong;
+    return graded > 0 && ws.correct / graded >= 0.8;
+  }
+  function currentWeekFor(p, subject, grade){
+    let last = 0;
+    for(let w=1; w<=35; w++){
+      const ws = p.weeks[subject + '|' + grade + '|' + w];
+      if(ws && ws.seen){
+        last = w;
+        if(!weekDone(ws)) return w;
+      }
+    }
+    return last ? Math.min(35, last + 1) : 1;
+  }
+  function modeLabelOf(s){
+    if(s.mode === 'week') return 'Tuần ' + s.week;
+    if(s.mode === 'topic') return 'Chủ đề' + (s.topic ? ': ' + s.topic : '');
+    if(s.mode === 'exam-hk1') return 'Ôn HK1';
+    if(s.mode === 'exam-hk2') return 'Ôn HK2';
+    return 'Ôn cuối năm';
+  }
+  function formatWhen(ts){
+    const d = new Date(ts);
+    return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + ' ' +
+      String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  }
+
+  function progressSection(title, count, inner){
+    return `<div class="progress-section">
+      <h3>${title}${count !== undefined && count !== '' ? ` <span class="section-count">${count}</span>` : ''}</h3>
+      ${inner}
+    </div>`;
+  }
+
+  function renderProgress(){
+    const wrap = $('progressContent');
+    if(!wrap) return;
+    const meta = $('progressMeta');
+    const p = currentProfile();
+    if(!p){
+      if(meta) meta.textContent = 'Đăng nhập để hệ thống theo dõi tiến độ và báo cáo lỗ hổng kiến thức cho bé.';
+      wrap.innerHTML = `<div class="progress-empty">
+        <div class="empty-icon" aria-hidden="true">🔐</div>
+        <h3>Chưa đăng nhập</h3>
+        <p>Tạo hồ sơ miễn phí để lưu tiến độ học, xem báo cáo và biết nên ôn gì tiếp theo.</p>
+        <div class="auth-actions" style="justify-content:center;">
+          <button type="button" class="mini-btn" data-pa="register">Tạo hồ sơ mới</button>
+          <button type="button" class="mini-btn alt" data-pa="login">Đăng nhập</button>
+        </div>
+        <p class="auth-note" style="margin-top:10px;">Hồ sơ chỉ lưu trên máy này, không gửi lên mạng.</p>
+      </div>`;
+      return;
+    }
+
+    const totals = profileTotals(p);
+    const graded = totals.correct + totals.wrong;
+    const pctAll = graded ? Math.round(totals.correct / graded * 100) : 0;
+    const days = studyDays(p);
+    const streak = streakDays(p);
+    if(meta) meta.textContent = `${p.name} • Lớp ${p.grade} • Báo cáo cập nhật tự động sau mỗi câu trả lời.`;
+
+    const hero = `<div class="progress-hero">
+      <span class="ph-avatar" aria-hidden="true">${escapeHtml(p.avatar || '🦉')}</span>
+      <div>
+        <h3>${escapeHtml(p.name)}</h3>
+        <p>Lớp ${p.grade} • ${days} ngày học • Hồ sơ lưu trên máy này</p>
+      </div>
+      <span class="streak-pill">🔥 Chuỗi ${streak} ngày</span>
+    </div>`;
+
+    const stats = `<div class="stat-grid">
+      <div class="stat-card"><b>${totals.seen}</b><span>Câu đã làm</span></div>
+      <div class="stat-card good"><b>${totals.correct}</b><span>Đúng</span></div>
+      <div class="stat-card bad"><b>${totals.wrong}</b><span>Sai</span></div>
+      <div class="stat-card"><b>${pctAll}%</b><span>Chính xác</span></div>
+      <div class="stat-card warn"><b>${days}</b><span>Ngày học</span></div>
+      <div class="stat-card"><b>${p.sessions.length}</b><span>Lượt làm đề</span></div>
+    </div>`;
+
+    const subjectBars = `<div class="subject-bars">${SUBJECT_ORDER.map(s => {
+      const st = totals.bySubject[s] || {seen:0, correct:0, wrong:0};
+      const g = st.correct + st.wrong;
+      const pc = g ? Math.round(st.correct / g * 100) : 0;
+      const cls = !g ? 'low' : pc >= 80 ? '' : pc >= 50 ? 'mid' : 'low';
+      return `<div class="subject-bar">
+        <div class="subject-bar-head"><span>${escapeHtml(SUBJECTS[s] || s)}</span><em>${g ? pc + '% đúng' : 'chưa làm'}</em></div>
+        <div class="bar-track"><div class="bar-fill ${cls}" style="width:${g ? pc : 0}%"></div></div>
+        <p>${st.seen} câu • ${st.correct} đúng • ${st.wrong} sai</p>
+      </div>`;
+    }).join('')}</div>`;
+
+    // Lộ trình học theo tuần cho môn đang chọn
+    const subject = state.subject;
+    const grade = state.grade;
+    const curWeek = currentWeekFor(p, subject, grade);
+    const chips = [];
+    for(let w=1; w<=35; w++){
+      const ws = p.weeks[subject + '|' + grade + '|' + w];
+      const done = weekDone(ws);
+      const learning = !done && ws && ws.seen;
+      chips.push(`<button type="button" class="week-chip${done ? ' done' : ''}${learning ? ' learning' : ''}${w === curWeek ? ' current' : ''}"
+        data-pa="week" data-week="${w}" data-subject="${subject}" data-grade="${grade}"
+        title="Tuần ${w}${done ? ' – đã hoàn thành' : learning ? ' – đang học' : ' – chưa học'}">${w}<small>${done ? '✓' : learning ? '…' : '·'}</small></button>`);
+    }
+    const path = `<div class="path-head">
+        <span class="muted" style="margin:0;">Đang xem: <strong>${escapeHtml(SUBJECTS[subject] || subject)} • Lớp ${grade}</strong></span>
+        <span class="path-legend"><span><i style="background:#2bb3a3;"></i>Xong</span><span><i style="background:#f2b223;"></i>Đang học</span><span><i style="background:#e6e0d4;"></i>Chưa học</span></span>
+      </div>
+      <div class="path-grid">${chips.join('')}</div>
+      <p class="season-note">Mốc: Học kỳ 1 = tuần 1–18 • Học kỳ 2 = tuần 19–35. Bấm vào tuần để luyện ngay tuần đó.</p>`;
+
+    // Lỗ hổng tri thức
+    const weak = weakTags(p, 8);
+    const gapRows = weak.length ? `<div class="gap-list">${weak.map(w => `<div class="gap-row">
+        <div class="gap-info"><strong>${escapeHtml(w.label)}</strong><span>${escapeHtml(SUBJECTS[w.subject] || w.subject)} • Lớp ${w.grade} • đúng ${w.correct}/${w.graded}</span></div>
+        <div class="gap-bar"><i style="width:${w.pct}%"></i></div>
+        <span class="gap-pct">${w.pct}%</span>
+        <button type="button" class="mini-btn" data-pa="practice" data-subject="${w.subject}" data-grade="${w.grade}" data-tag="${escapeHtml(w.tag)}">Luyện ngay</button>
+      </div>`).join('')}</div>`
+      : `<p class="muted">${graded ? 'Chưa phát hiện lỗ hổng nào (cần ít nhất 3 câu/mảng kiến thức để đánh giá).' : 'Chưa có dữ liệu – hãy làm vài bài tập trước nhé.'}</p>`;
+
+    // Gợi ý nên học gì
+    let suggestions;
+    if(weak.length){
+      suggestions = weak.slice(0, 3).map(w => {
+        const title = lessonTitleFor(w.subject, w.tag);
+        const topic = findTopicForTag(w.grade, w.subject, w.tag);
+        const week = findWeekForTag(w.grade, w.subject, w.tag);
+        const where = topic ? `Chủ đề: ${topic}` : week ? `Tuần ${week}` : '';
+        return `<div class="suggest-card">
+          <h4>${escapeHtml(title || w.label)}</h4>
+          <p class="suggest-reason">Chỉ đúng ${w.pct}% (${w.correct}/${w.graded} câu) – nên ôn lại.</p>
+          <p>${escapeHtml(SUBJECTS[w.subject] || w.subject)} • Lớp ${w.grade}${where ? ' • ' + escapeHtml(where) : ''}</p>
+          <div class="suggest-actions">
+            <button type="button" class="mini-btn" data-pa="practice" data-subject="${w.subject}" data-grade="${w.grade}" data-tag="${escapeHtml(w.tag)}">Luyện ngay</button>
+            <button type="button" class="mini-btn alt" data-pa="lesson" data-subject="${w.subject}" data-grade="${w.grade}" data-tag="${escapeHtml(w.tag)}">Xem bài học</button>
+          </div>
+        </div>`;
+      }).join('');
+    } else {
+      const title = getWeekEntry(grade, subject, curWeek) || {};
+      suggestions = `<div class="suggest-card">
+        <h4>${graded ? 'Học tiếp tuần ' + curWeek : 'Bắt đầu tuần 1'}</h4>
+        <p class="suggest-reason">${graded ? 'Chưa thấy lỗ hổng – đi tiếp lộ trình để học kiến thức mới.' : 'Chưa có dữ liệu – làm một đề ngắn để hệ thống bắt đầu theo dõi.'}</p>
+        <p>${escapeHtml(SUBJECTS[subject] || subject)} • Lớp ${grade}${title.topic ? ' • ' + escapeHtml(title.topic) : ''}</p>
+        <div class="suggest-actions">
+          <button type="button" class="mini-btn" data-pa="week" data-week="${curWeek}" data-subject="${subject}" data-grade="${grade}">Luyện tuần ${curWeek}</button>
+          <button type="button" class="mini-btn alt" data-pa="lesson" data-subject="${subject}" data-grade="${grade}" data-tag="">Xem bài học</button>
+        </div>
+      </div>`;
+    }
+
+    // Lịch sử gần đây
+    const sessions = (p.sessions || []).slice(0, 8);
+    const sessionList = sessions.length ? `<div class="session-list">${sessions.map(s => {
+      const g = s.correct + s.wrong;
+      const pc = g ? Math.round(s.correct / g * 100) : 0;
+      return `<div class="session-row">
+        <time>${formatWhen(s.ts)}</time>
+        <span class="sr-subject">${escapeHtml(SUBJECTS[s.subject] || s.subject)} • Lớp ${s.grade}</span>
+        <span>${escapeHtml(modeLabelOf(s))}</span>
+        <span class="sr-score${g && pc < 50 ? ' bad' : ''}">${s.correct}/${g} đúng${g ? ' (' + pc + '%)' : ''}</span>
+      </div>`;
+    }).join('')}</div>` : '<p class="muted">Chưa có lượt làm đề nào. Hãy tạo bài tập và bấm "Chấm tất cả" để lưu lịch sử.</p>';
+
+    const manage = `<div class="auth-actions">
+      <button type="button" class="mini-btn alt" data-pa="switch">Đổi hồ sơ</button>
+      <button type="button" class="mini-btn" data-pa="logout">Đăng xuất</button>
+    </div>`;
+
+    wrap.innerHTML = hero + stats +
+      progressSection('Điểm theo môn', '', subjectBars) +
+      progressSection('Lộ trình học', '35 tuần', path) +
+      progressSection('Lỗ hổng tri thức', weak.length ? weak.length + ' mảng cần ôn' : '', gapRows) +
+      progressSection('Nên học gì tiếp', '', `<div class="suggest-list">${suggestions}</div>`) +
+      progressSection('Lịch sử làm đề', sessions.length ? sessions.length + ' lượt gần nhất' : '', sessionList) +
+      manage;
+  }
+
+  function updateAccountUI(){
+    const btn = $('accountBtn');
+    const p = currentProfile();
+    if(btn){
+      if(p){
+        btn.innerHTML = `<span class="account-avatar" aria-hidden="true">${escapeHtml(p.avatar || '🦉')}</span><span class="account-name">${escapeHtml(p.name)}</span><span class="account-grade">Lớp ${p.grade}</span>`;
+        btn.classList.add('signed-in');
+        btn.setAttribute('aria-label', 'Hồ sơ của ' + p.name);
+      } else {
+        btn.textContent = '👤 Đăng nhập';
+        btn.classList.remove('signed-in');
+        btn.setAttribute('aria-label', 'Đăng nhập hồ sơ học tập');
+      }
+    }
+    const nameInput = $('studentName');
+    if(nameInput && p && !nameInput.value) nameInput.value = p.name;
+  }
+
+  function openAccountModal(mode){
+    authMode = mode || (currentProfile() ? 'profile' : 'login');
+    authAvatar = (currentProfile() && currentProfile().avatar) || '🦉';
+    const accounts = Object.values(PROFILE_DB.accounts);
+    authSelectedId = PROFILE_DB.activeId || (accounts[0] ? accounts[0].id : '');
+    const modal = $('accountModal');
+    if(modal) modal.classList.remove('hidden');
+    renderAccountModal();
+  }
+  function closeAccountModal(){
+    const modal = $('accountModal');
+    if(modal) modal.classList.add('hidden');
+  }
+
+  function renderAccountModal(){
+    const body = $('accountBody');
+    if(!body) return;
+    const p = currentProfile();
+    if(authMode === 'profile' && p){
+      body.innerHTML = `<div class="profile-chip">
+          <span class="big-avatar" aria-hidden="true">${escapeHtml(p.avatar || '🦉')}</span>
+          <div><h3>${escapeHtml(p.name)}</h3><p>Lớp ${p.grade} • ${studyDays(p)} ngày học • ${Object.keys(p.tags || {}).length} mảng kiến thức đã luyện</p></div>
+        </div>
+        <div class="auth-actions">
+          <button type="button" class="mini-btn" data-auth="progress">Xem báo cáo tiến độ</button>
+          <button type="button" class="mini-btn alt" data-auth="switch">Đổi hồ sơ</button>
+          <button type="button" class="mini-btn" data-auth="logout">Đăng xuất</button>
+        </div>
+        <p class="auth-note" style="margin-top:12px;">Hồ sơ lưu trên máy này. Xóa dữ liệu trình duyệt sẽ mất tiến độ học.</p>`;
+      return;
+    }
+    if(authMode === 'register'){
+      body.innerHTML = `<div class="auth-tabs">
+          <button type="button" class="auth-tab" data-auth="tab-login">Đăng nhập</button>
+          <button type="button" class="auth-tab active" data-auth="tab-register">Tạo hồ sơ mới</button>
+        </div>
+        <div class="auth-form">
+          <label class="auth-field">Tên của bé
+            <input id="regName" type="text" maxlength="24" placeholder="Ví dụ: Minh An" autocomplete="off" />
+          </label>
+          <div class="auth-row">
+            <label class="auth-field">Lớp
+              <select id="regGrade">${[1,2,3,4,5].map(g => `<option value="${g}"${g === state.grade ? ' selected' : ''}>Lớp ${g}</option>`).join('')}</select>
+            </label>
+            <label class="auth-field">Mã PIN (4–6 số)
+              <input id="regPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
+            </label>
+          </div>
+          <label class="auth-field">Nhập lại mã PIN
+            <input id="regPin2" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
+          </label>
+          <div class="auth-field">Ảnh đại diện
+            <div class="avatar-pick">${AVATARS.map(a => `<button type="button" class="avatar-option${a === authAvatar ? ' active' : ''}" data-avatar="${a}">${a}</button>`).join('')}</div>
+          </div>
+          <p class="auth-error hidden" id="authError"></p>
+          <div class="auth-actions">
+            <button type="button" class="btn btn-primary btn-small" data-auth="do-register">Tạo hồ sơ</button>
+          </div>
+          <p class="auth-note">Hồ sơ được lưu trên chính máy này (trình duyệt), không gửi lên mạng. Mã PIN chỉ để tránh mở nhầm, không phải bảo mật thật.</p>
+        </div>`;
+      return;
+    }
+    const accounts = Object.values(PROFILE_DB.accounts);
+    body.innerHTML = `<div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth="tab-login">Đăng nhập</button>
+        <button type="button" class="auth-tab" data-auth="tab-register">Tạo hồ sơ mới</button>
+      </div>
+      ${accounts.length ? `<div class="auth-list">${accounts.map(a => `<button type="button" class="auth-profile${a.id === authSelectedId ? ' active' : ''}" data-auth="pick" data-id="${a.id}">
+          <span class="ap-avatar" aria-hidden="true">${escapeHtml(a.avatar || '🦉')}</span>
+          <span class="ap-name">${escapeHtml(a.name)}</span>
+          <span class="ap-grade">Lớp ${a.grade}</span>
+        </button>`).join('')}</div>
+        <div class="auth-form">
+          <label class="auth-field">Mã PIN
+            <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
+          </label>
+          <p class="auth-error hidden" id="authError"></p>
+          <div class="auth-actions"><button type="button" class="btn btn-primary btn-small" data-auth="do-login">Đăng nhập</button></div>
+          <p class="auth-note">Chọn hồ sơ ở trên rồi nhập mã PIN.</p>
+        </div>`
+      : `<div class="progress-empty"><div class="empty-icon" aria-hidden="true">🙂</div><h3>Chưa có hồ sơ nào</h3><p>Tạo hồ sơ đầu tiên để bắt đầu theo dõi tiến độ.</p>
+          <div class="auth-actions" style="justify-content:center;"><button type="button" class="mini-btn" data-auth="tab-register">Tạo hồ sơ mới</button></div></div>`}`;
+  }
+
+  function showAuthError(msg){
+    const el = $('authError');
+    if(!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  function handleAuthAction(action, el){
+    if(action === 'tab-login'){ authMode = 'login'; renderAccountModal(); }
+    else if(action === 'tab-register'){ authMode = 'register'; renderAccountModal(); }
+    else if(action === 'pick'){
+      authSelectedId = el.getAttribute('data-id') || '';
+      const body = $('accountBody');
+      if(body && body.querySelectorAll){
+        body.querySelectorAll('.auth-profile').forEach(b => b.classList.toggle('active', b.getAttribute('data-id') === authSelectedId));
+      }
+    }
+    else if(action === 'do-login'){
+      const pinEl = $('loginPin');
+      const res = loginProfile(authSelectedId, pinEl ? pinEl.value : '');
+      if(!res.ok){ showAuthError(res.error); return; }
+      closeAccountModal(); updateAccountUI(); renderProgress();
+    }
+    else if(action === 'do-register'){
+      const nameEl = $('regName'), gradeEl = $('regGrade'), pinEl = $('regPin'), pin2El = $('regPin2');
+      const pin = pinEl ? pinEl.value : '';
+      if(pin2El && pin2El.value !== pin){ showAuthError('Hai lần nhập mã PIN chưa giống nhau.'); return; }
+      const res = createProfile(nameEl ? nameEl.value : '', pin, gradeEl ? gradeEl.value : state.grade, authAvatar);
+      if(!res.ok){ showAuthError(res.error); return; }
+      closeAccountModal(); updateAccountUI(); renderProgress();
+    }
+    else if(action === 'logout'){
+      logoutProfile(); closeAccountModal(); updateAccountUI(); renderProgress();
+    }
+    else if(action === 'switch'){
+      authMode = 'login';
+      const accounts = Object.values(PROFILE_DB.accounts);
+      authSelectedId = accounts[0] ? accounts[0].id : '';
+      renderAccountModal();
+    }
+    else if(action === 'progress'){
+      closeAccountModal();
+      switchView('progress');
+    }
+  }
+
+  function gotoWeek(week, subject){
+    if(subject) $('subjectSelect').value = subject;
+    $('modeSelect').value = 'week';
+    $('weekInput').value = String(week);
+    $('weekRange').value = String(week);
+    readControls();
+    syncModeUI();
+    syncWeekUI();
+    regenerate();
+  }
+  function quickPractice(subject, grade, tag){
+    $('gradeSelect').value = String(grade);
+    $('subjectSelect').value = subject;
+    const topic = tag ? findTopicForTag(grade, subject, tag) : '';
+    if(topic){
+      $('modeSelect').value = 'topic';
+      readControls();
+      refreshTopicOptions();
+      $('topicSelect').value = topic;
+      readControls();
+      syncModeUI();
+    } else {
+      const wk = tag ? findWeekForTag(grade, subject, tag) : 0;
+      $('modeSelect').value = 'week';
+      $('weekInput').value = String(wk || state.week);
+      $('weekRange').value = String(wk || state.week);
+      readControls();
+      syncModeUI();
+      syncWeekUI();
+    }
+    regenerate();
+  }
+  function openLessonFor(subject, grade, tag){
+    $('gradeSelect').value = String(grade);
+    $('subjectSelect').value = subject;
+    const topic = tag ? findTopicForTag(grade, subject, tag) : '';
+    if(topic){
+      $('modeSelect').value = 'topic';
+      readControls();
+      refreshTopicOptions();
+      $('topicSelect').value = topic;
+    } else {
+      const wk = tag ? findWeekForTag(grade, subject, tag) : 0;
+      $('modeSelect').value = 'week';
+      $('weekInput').value = String(wk || state.week);
+      $('weekRange').value = String(wk || state.week);
+    }
+    readControls();
+    syncModeUI();
+    syncWeekUI();
+    switchView('lesson');
+    const card = $('lessonCard');
+    if(card && card.scrollIntoView) card.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+  function handleProgressAction(action, el){
+    if(action === 'login') openAccountModal('login');
+    else if(action === 'register') openAccountModal('register');
+    else if(action === 'logout'){ logoutProfile(); updateAccountUI(); renderProgress(); }
+    else if(action === 'switch') openAccountModal('login');
+    else if(action === 'practice') quickPractice(el.getAttribute('data-subject') || state.subject, Number(el.getAttribute('data-grade')) || state.grade, el.getAttribute('data-tag') || '');
+    else if(action === 'lesson') openLessonFor(el.getAttribute('data-subject') || state.subject, Number(el.getAttribute('data-grade')) || state.grade, el.getAttribute('data-tag') || '');
+    else if(action === 'week') gotoWeek(Number(el.getAttribute('data-week')) || 1, el.getAttribute('data-subject') || state.subject);
+  }
+
   function setTodayDate(){
     const el = $('todayDate');
     if(!el) return;
@@ -2783,6 +3409,9 @@
     renderWorksheet();
     renderVocabPanel();
     renderLesson();
+    loadProfileDb();
+    updateAccountUI();
+    renderProgress();
   }
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
