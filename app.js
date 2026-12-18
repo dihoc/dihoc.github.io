@@ -3377,6 +3377,7 @@
     }).join('')}</div>` : '<p class="muted">Chưa có lượt làm đề nào. Hãy tạo bài tập và bấm "Chấm tất cả" để lưu lịch sử.</p>';
 
     const manage = `<div class="auth-actions">
+      <button type="button" class="mini-btn alt" data-pa="backup">📦 Mã hồ sơ</button>
       <button type="button" class="mini-btn alt" data-pa="switch">Đổi hồ sơ</button>
       <button type="button" class="mini-btn" data-pa="logout">Đăng xuất</button>
     </div>`;
@@ -3657,6 +3658,7 @@
     else if(action === 'register') openAccountModal('register');
     else if(action === 'logout'){ logoutProfile(); updateAccountUI(); renderProgress(); }
     else if(action === 'switch') openAccountModal('login');
+    else if(action === 'backup') openAccountModal('backup');
     else if(action === 'practice') quickPractice(el.getAttribute('data-subject') || state.subject, Number(el.getAttribute('data-grade')) || state.grade, el.getAttribute('data-tag') || '');
     else if(action === 'lesson') openLessonFor(el.getAttribute('data-subject') || state.subject, Number(el.getAttribute('data-grade')) || state.grade, el.getAttribute('data-tag') || '');
     else if(action === 'week') gotoWeek(Number(el.getAttribute('data-week')) || 1, el.getAttribute('data-subject') || state.subject);
