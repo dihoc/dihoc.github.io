@@ -921,13 +921,21 @@
     function pickDistractors(kind, pair, n){
       const key = kind === 'en' ? 'en' : 'vi';
       const keyFn = kind === 'en' ? EN_KEY : VI_KEY;
-      const seen = new Set([keyFn(pair[key])]);
+      // pair có thể là mảng [en, vi] hoặc đối tượng {en, vi}
+      const pairArr = Array.isArray(pair);
+      const correctVal = pairArr ? pair[key === 'en' ? 0 : 1] : pair[key];
+      const pairEn = pairArr ? pair[0] : pair.en;
+      const pairVi = pairArr ? pair[1] : pair.vi;
+      const seen = new Set([keyFn(correctVal)]);
+      const seenRaw = new Set([String(correctVal).trim().toLowerCase()]);
       const pool = shuffle(ALL_PAIRS).filter(x => {
         const v = keyFn(x[key]);
-        if(seen.has(v)) return false;
-        if(kind === 'en' && VI_KEY(x.vi) === VI_KEY(pair.vi)) return false;
-        if(kind === 'vi' && EN_KEY(x.en) === EN_KEY(pair.en)) return false;
+        const raw = String(x[key]).trim().toLowerCase();
+        if(seen.has(v) || seenRaw.has(raw)) return false;
+        if(kind === 'en' && VI_KEY(x.vi) === VI_KEY(pairVi)) return false;
+        if(kind === 'vi' && EN_KEY(x.en) === EN_KEY(pairEn)) return false;
         seen.add(v);
+        seenRaw.add(raw);
         return true;
       });
       return pool.slice(0, n).map(x => x[key]);
