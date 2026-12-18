@@ -2256,6 +2256,21 @@
       if(btn) handleProgressAction(btn.getAttribute('data-pa'), btn);
     });
 
+    // thú cưng học tập
+    const petFace = $('petFace');
+    if(petFace) petFace.addEventListener('click', openPetPanel);
+    const petClose = $('petClose');
+    if(petClose) petClose.addEventListener('click', closePetPanel);
+    const petModal = $('petModal');
+    if(petModal) petModal.addEventListener('click', (e) => { if(e.target === petModal) closePetPanel(); });
+    const petBody = $('petBody');
+    if(petBody) petBody.addEventListener('click', (e) => {
+      const opt = e.target.closest('[data-pet]');
+      if(opt){ choosePet(opt.getAttribute('data-pet')); return; }
+      const feed = e.target.closest('#feedPetBtn');
+      if(feed) feedPet();
+    });
+
     // vocab
     const speakAllBtn = $('speakAllBtn'); if(speakAllBtn) speakAllBtn.addEventListener('click', speakAllWords);
     const showVocabMeaning = $('showVocabMeaning');
@@ -2872,6 +2887,119 @@
     saveProfileDb();
   }
 
+  // ---------- Thú cưng học tập ----------
+  const PETS = [
+    {id:'cat', emoji:'🐱', name:'Mèo con', food:'🐟'},
+    {id:'dog', emoji:'🐶', name:'Cún con', food:'🦴'},
+    {id:'rabbit', emoji:'🐰', name:'Thỏ bông', food:'🥕'},
+    {id:'panda', emoji:'🐼', name:'Gấu trúc', food:'🎋'},
+    {id:'fox', emoji:'🦊', name:'Cáo nhỏ', food:'🍇'},
+    {id:'frog', emoji:'🐸', name:'Ếch xanh', food:'🍀'},
+    {id:'koala', emoji:'🐨', name:'Koala', food:'🍃'},
+    {id:'unicorn', emoji:'🦄', name:'Kỳ lân', food:'🍎'},
+    {id:'tiger', emoji:'🐯', name:'Hổ con', food:'🍖'},
+    {id:'hamster', emoji:'🐹', name:'Hamster', food:'🌰'},
+    {id:'penguin', emoji:'🐧', name:'Cánh cụt', food:'🐠'},
+    {id:'turtle', emoji:'🐢', name:'Rùa con', food:'🥬'}
+  ];
+  function petById(id){
+    for(let i=0;i<PETS.length;i++){ if(PETS[i].id === id) return PETS[i]; }
+    return PETS[0];
+  }
+  function ensurePet(p){
+    if(!p) return null;
+    if(!p.pet) p.pet = {id:'cat', food:0, fed:0};
+    if(!PETS.some(x => x.id === p.pet.id)) p.pet.id = 'cat';
+    return p.pet;
+  }
+  function updatePetWidget(){
+    const widget = $('petWidget');
+    if(!widget) return;
+    const p = currentProfile();
+    if(!p){ widget.classList.add('hidden'); return; }
+    const pet = ensurePet(p);
+    const def = petById(pet.id);
+    widget.classList.remove('hidden');
+    const face = $('petFace');
+    if(face){
+      face.textContent = def.emoji;
+      face.setAttribute('aria-label', 'Thú cưng: ' + def.name);
+      face.title = def.name + ' – bấm để chọn thú cưng khác';
+    }
+    const count = $('petFoodCount');
+    if(count){ count.textContent = def.food + ' ' + pet.food; count.title = 'Thức ăn dành cho ' + def.name; }
+  }
+  function petCelebrate(){
+    const widget = $('petWidget');
+    if(!widget || widget.classList.contains('hidden')) return;
+    widget.classList.remove('pet-pop');
+    void widget.offsetWidth;
+    widget.classList.add('pet-pop');
+    setTimeout(() => widget.classList.remove('pet-pop'), 900);
+    const plus = document.createElement('span');
+    plus.className = 'pet-plus';
+    plus.textContent = '+1';
+    widget.appendChild(plus);
+    setTimeout(() => { if(plus.parentNode) plus.parentNode.removeChild(plus); }, 900);
+  }
+  function renderPetPanel(){
+    const body = $('petBody');
+    if(!body) return;
+    const p = currentProfile();
+    if(!p){ body.innerHTML = '<p class="muted">Hãy đăng nhập để chọn thú cưng cho bé.</p>'; return; }
+    const pet = ensurePet(p);
+    const def = petById(pet.id);
+    body.innerHTML = `
+      <div class="pet-stage">
+        <div class="pet-big" id="petBig" aria-hidden="true">${def.emoji}</div>
+        <p class="pet-bubble">${escapeHtml(def.name)} ${pet.food > 0 ? 'đang chờ được cho ăn!' : 'đang đói bụng – bé làm bài đúng để nhận thức ăn nhé!'}</p>
+        <div class="pet-meter">
+          <span>${def.food} Thức ăn: <strong>${pet.food}</strong></span>
+          <span>🍽️ Đã cho ăn: <strong>${pet.fed}</strong></span>
+        </div>
+        <button type="button" class="btn btn-primary btn-small" id="feedPetBtn"${pet.food > 0 ? '' : ' disabled'}>${pet.food > 0 ? `Cho ăn 1 ${def.food}` : 'Chưa có thức ăn – hãy làm bài đúng nhé!'}</button>
+      </div>
+      <p class="auth-note">Mỗi câu trả lời đúng bé nhận 1 thức ăn. Chọn một bạn thú cưng yêu thích:</p>
+      <div class="pet-grid">${PETS.map(x => `<button type="button" class="pet-option${x.id === pet.id ? ' active' : ''}" data-pet="${x.id}">
+          <span class="po-emoji" aria-hidden="true">${x.emoji}</span><span class="po-name">${x.name}</span>
+        </button>`).join('')}</div>`;
+  }
+  function openPetPanel(){
+    const modal = $('petModal');
+    if(modal) modal.classList.remove('hidden');
+    renderPetPanel();
+  }
+  function closePetPanel(){
+    const modal = $('petModal');
+    if(modal) modal.classList.add('hidden');
+  }
+  function choosePet(id){
+    const p = currentProfile();
+    if(!p || !PETS.some(x => x.id === id)) return;
+    const pet = ensurePet(p);
+    pet.id = id;
+    saveProfileDb();
+    renderPetPanel();
+    updatePetWidget();
+  }
+  function feedPet(){
+    const p = currentProfile();
+    if(!p) return;
+    const pet = ensurePet(p);
+    if(pet.food <= 0) return;
+    pet.food--;
+    pet.fed++;
+    p.lastActiveAt = Date.now();
+    saveProfileDb();
+    renderPetPanel();
+    updatePetWidget();
+    const big = $('petBig');
+    if(big){
+      big.classList.add('eating');
+      setTimeout(() => big.classList.remove('eating'), 700);
+    }
+  }
+
   // Ghi nhận kết quả 1 câu vào hồ sơ (cập nhật thay thế nếu bé làm lại câu đó).
   function recordAnswer(q, status){
     const p = currentProfile();
@@ -2901,6 +3029,12 @@
       if(status === 'correct') ws.correct++;
       else if(status === 'wrong') ws.wrong++;
       q._recWeek = {key: wkey, status: status};
+    }
+    if(status === 'correct' && !q._foodEarned){
+      q._foodEarned = true;
+      ensurePet(p).food++;
+      updatePetWidget();
+      petCelebrate();
     }
     p.days[todayKey()] = true;
     p.lastActiveAt = Date.now();
@@ -3198,6 +3332,7 @@
     }
     const nameInput = $('studentName');
     if(nameInput && p) nameInput.value = p.name;
+    updatePetWidget();
   }
 
   function openAccountModal(mode){

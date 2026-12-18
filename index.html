@@ -350,6 +350,22 @@
     </div>
   </div>
 
+  <!-- ===== Thú cưng học tập ===== -->
+  <div class="pet-widget hidden" id="petWidget" aria-live="polite">
+    <button class="pet-face" id="petFace" type="button" aria-label="Thú cưng của bé" title="Bấm để chọn thú cưng">🐱</button>
+    <span class="pet-food-count" id="petFoodCount">🐟 0</span>
+  </div>
+
+  <div class="modal-backdrop hidden" id="petModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="petModalTitle">
+      <header class="modal-head">
+        <h2 id="petModalTitle">Thú cưng của bé</h2>
+        <button class="modal-close" id="petClose" type="button" aria-label="Đóng">✕</button>
+      </header>
+      <div id="petBody" class="modal-body"></div>
+    </div>
+  </div>
+
   <footer class="site-footer">
     <p class="footer-author">👨‍🏫 Tác giả: <strong>Giáo sư Dương Văn Sinh</strong> — Biên soạn nội dung bài học, hệ thống bài tập và ứng dụng học tập tiểu học.</p>
     <p><strong>Mẹo cho phụ huynh:</strong> cho bé đọc mục <strong>Bài học</strong> trước, rồi chuyển sang <strong>Bài tập</strong> để tự nhập đáp án. Bé bấm <strong>"Nộp"</strong> từng câu để biết đúng/sai ngay, hoặc bấm <strong>"Chấm tất cả"</strong> để xem điểm %, gợi ý phần cần ôn lại. Câu tự luận có nút <strong>Đúng / Chưa đúng</strong> để phụ huynh chấm.</p>
