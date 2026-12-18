@@ -1,0 +1,44 @@
+# Bài Tập Tiểu Học
+
+Ứng dụng web tĩnh hỗ trợ học tập cho học sinh tiểu học (lớp 1–5), bám sát Chương trình GDPT 2026 (Chương trình GDPT 2018 được sửa đổi, bổ sung theo Thông tư 101/2026/TT-BGDĐT).
+
+**Tác giả: Giáo sư Dương Văn Sinh**
+
+## Tính năng
+
+- **3 môn học:** Toán, Tiếng Việt, Tiếng Anh – đủ 35 tuần học cho cả 5 khối lớp.
+- **Bài học** và **Bài tập** tách riêng thành hai thẻ: bài học có mục tiêu, quy tắc, ví dụ mẫu, lỗi thường gặp, mẹo nhớ; bài tập sinh đề ngẫu nhiên theo tuần, chủ đề hoặc kỳ thi (giữa kì, cuối kì, cuối năm).
+- **Tự chấm điểm:** nộp từng câu hoặc chấm tất cả, hiển thị điểm % và gợi ý phần cần ôn lại; câu tự luận có nút chấm thủ công cho phụ huynh.
+- **Học tiếng Anh:** từ vựng theo chủ đề, mẫu câu trọng tâm, giải thích cách ghép câu, phát âm bằng Web Speech API.
+- **Tiện ích:** in / lưu PDF, chia sẻ qua Zalo hoặc Web Share.
+- **Hoạt động offline** – không cần cài đặt, không cần máy chủ.
+
+## Cách dùng
+
+Mở trực tiếp `index.html` bằng trình duyệt (Chrome, Edge, Firefox, Safari). Không cần build hay cài đặt phụ thuộc.
+
+## Cấu trúc
+
+```
+ung-dung-bai-tap-tieu-hoc/
+├── index.html            # Giao diện chính
+├── styles.css            # CSS (giao diện, in ấn, responsive)
+├── app.js                # Logic: điều hướng, sinh đề, chấm điểm, chia sẻ
+└── data/
+    ├── curriculum.js     # Chương trình học, chủ đề, tuần, kỳ thi
+    ├── topic-map.js      # Ánh xạ chủ đề → thẻ kiến thức
+    ├── lessons-math.js   # Kho bài học Toán
+    ├── lessons-vi.js     # Kho bài học Tiếng Việt
+    └── lessons-en.js     # Hướng dẫn ghép câu tiếng Anh
+```
+
+## Chương trình GDPT 2026
+
+- Tiếng Anh là Ngoại ngữ 1 bắt buộc từ lớp 1 đến lớp 5 (70 tiết/năm lớp 1–2; 140 tiết/năm lớp 3–5); các ngoại ngữ khác được học từ lớp 3.
+- Dạy học 2 buổi/ngày, tối đa 7 tiết/ngày, mỗi tiết 35 phút.
+- Số tiết/năm: Tiếng Việt 420/350/245/245/245; Toán 105/175/175/175/175 (lớp 1–5).
+- Ứng dụng tạo đề ngẫu nhiên để luyện tập, không thay thế sách giáo khoa.
+
+## Tác giả
+
+Giáo sư Dương Văn Sinh – biên soạn nội dung bài học, hệ thống bài tập và ứng dụng học tập tiểu học.

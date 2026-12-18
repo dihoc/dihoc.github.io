@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="author" content="Giáo sư Dương Văn Sinh" />
+  <meta name="keywords" content="bài tập tiểu học, GDPT 2026, Toán, Tiếng Việt, Tiếng Anh, lớp 1, lớp 2, lớp 3, lớp 4, lớp 5" />
+  <title>Bài Tập Tiểu Học - Học bài &amp; làm bài tập theo Chương trình GDPT 2026</title>
+  <meta name="description" content="Ứng dụng học bài và tạo bài tập ngẫu nhiên cho học sinh tiểu học Việt Nam theo Chương trình GDPT 2026 (Thông tư 101/2026/TT-BGDĐT) – Lớp 1–5, Toán, Tiếng Việt, Tiếng Anh. Tác giả: Giáo sư Dương Văn Sinh." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-shapes" aria-hidden="true">
+    <span class="shape s1"></span><span class="shape s2"></span><span class="shape s3"></span>
+    <span class="shape s4"></span><span class="shape s5"></span>
+  </div>
+
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">✏️</div>
+      <div>
+        <p class="brand-tag">Học vui mỗi ngày</p>
+        <h1>Bài Tập <span class="hl">Tiểu Học</span></h1>
+      </div>
+    </div>
+    <div class="header-side">
+      <p class="header-note">Chương trình GDPT 2026 • Lớp 1–5</p>
+      <p class="header-subnote">Cập nhật theo Thông tư 101/2026/TT-BGDĐT</p>
+      <p class="author-tag" title="Tác giả biên soạn nội dung và hệ thống bài tập">👨‍🏫 Tác giả: <strong>Giáo sư Dương Văn Sinh</strong></p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ===== 1. Chọn nội dung ===== -->
+    <section class="panel controls" aria-labelledby="controls-title">
+      <div class="panel-head">
+        <span class="step-badge">1</span>
+        <div>
+          <h2 id="controls-title">Chọn nội dung học</h2>
+          <p class="muted">Chọn lớp, môn, kiểu bài rồi bấm <strong>Tạo bài tập</strong>. Hệ thống tự soạn đề bám sát chương trình.</p>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <label class="field">
+          <span class="label">Lớp</span>
+          <select id="gradeSelect">
+            <option value="1">Lớp 1</option>
+            <option value="2" selected>Lớp 2</option>
+            <option value="3">Lớp 3</option>
+            <option value="4">Lớp 4</option>
+            <option value="5">Lớp 5</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="label">Môn học</span>
+          <select id="subjectSelect">
+            <option value="toan" selected>Toán</option>
+            <option value="tieng-viet">Tiếng Việt</option>
+            <option value="tieng-anh">Tiếng Anh</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="label">Kiểu bài</span>
+          <select id="modeSelect">
+            <option value="week" selected>Theo tuần học</option>
+            <option value="topic">Theo chủ đề / bài</option>
+            <option value="exam-hk1">Ôn thi Học kỳ 1</option>
+            <option value="exam-hk2">Ôn thi Học kỳ 2</option>
+            <option value="exam-cuoi-nam">Ôn cuối năm</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="label">Số câu hỏi</span>
+          <select id="countSelect">
+            <option value="10">10 câu (nhanh)</option>
+            <option value="15" selected>15 câu (vừa)</option>
+            <option value="20">20 câu (luyện tập)</option>
+            <option value="24">24 câu (đề ôn)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="label">Mức độ</span>
+          <select id="levelSelect">
+            <option value="easy">Cơ bản</option>
+            <option value="mixed" selected>Vừa sức (trộn)</option>
+            <option value="hard">Nâng cao</option>
+          </select>
+        </label>
+
+        <label class="field field-wide" id="weekField">
+          <span class="label">Tuần học</span>
+          <div class="week-picker">
+            <input id="weekRange" type="range" min="1" max="35" value="27" aria-label="Chọn tuần" />
+            <input id="weekInput" type="number" min="1" max="35" value="27" aria-label="Nhập tuần" />
+          </div>
+          <span class="hint" id="weekHint">Tuần 27 / 35</span>
+        </label>
+
+        <label class="field field-wide" id="topicField" style="display:none;">
+          <span class="label">Chủ đề / Bài muốn học</span>
+          <select id="topicSelect"></select>
+          <span class="hint">Gợi ý theo đúng mạch kiến thức của lớp và môn đã chọn.</span>
+        </label>
+      </div>
+
+      <div class="topic-preview" id="topicPreview">
+        <div class="preview-icon" aria-hidden="true">🎯</div>
+        <div>
+          <p class="preview-label">Trọng tâm kiến thức tuần này</p>
+          <p class="preview-text" id="previewText">Đang tải gợi ý...</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="generateBtn" type="button">
+          <span class="btn-icon" aria-hidden="true">✨</span> Tạo bài tập ngẫu nhiên
+        </button>
+        <button class="btn btn-ghost" id="shuffleBtn" type="button" title="Tạo đề khác cùng chủ đề">
+          <span class="btn-icon" aria-hidden="true">🔄</span> Đổi đề khác
+        </button>
+        <button class="btn btn-ghost" id="printBtn" type="button" title="In đề hoặc lưu PDF">
+          <span class="btn-icon" aria-hidden="true">🖨️</span> In / Lưu PDF
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== Chuyển chế độ ===== -->
+    <nav class="view-switch" role="tablist" aria-label="Chọn chế độ xem">
+      <button class="view-tab active" id="tabLesson" role="tab" aria-selected="true" type="button">
+        <span class="view-tab-icon">📖</span><span>Bài học</span>
+      </button>
+      <button class="view-tab" id="tabExercise" role="tab" aria-selected="false" type="button">
+        <span class="view-tab-icon">✏️</span><span>Bài tập</span>
+      </button>
+    </nav>
+
+    <!-- ===== 2. Bài học ===== -->
+    <div id="lessonView" class="view-panel" role="tabpanel" aria-labelledby="tabLesson">
+      <section class="card lesson-card" id="lessonCard" aria-labelledby="lesson-title">
+        <header class="card-header">
+          <div class="card-header-left">
+            <span class="card-icon lesson-badge" aria-hidden="true">📖</span>
+            <div>
+              <h2 id="lesson-title">Bài học hôm nay</h2>
+              <p class="muted" id="lessonMeta">Nắm kiến thức trước khi làm bài.</p>
+            </div>
+          </div>
+        </header>
+
+        <div class="lesson-focus">
+          <p class="lesson-focus-label">Trọng tâm bài học</p>
+          <p class="lesson-focus-text" id="lessonFocusText">—</p>
+          <p class="lesson-focus-sub" id="lessonFocusSub">Chọn lớp, môn và tuần để xem nội dung bài học.</p>
+        </div>
+
+        <div id="lessonContent" class="lesson-content">
+          <div class="lesson-block">
+            <h3>Kiến thức cần nhớ</h3>
+            <p class="muted">Nội dung bài học sẽ hiện ở đây.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card sentence-card hidden" id="sentenceCard" aria-labelledby="sentence-title">
+        <header class="card-header">
+          <div class="card-header-left">
+            <span class="card-icon sentence-badge" aria-hidden="true">🧩</span>
+            <div>
+              <h2 id="sentence-title">Học ghép câu tiếng Anh</h2>
+              <p class="muted" id="sentenceMeta">Học cách ghép câu, vì sao ghép như vậy và mẹo nhớ lâu.</p>
+            </div>
+          </div>
+        </header>
+        <div id="sentenceContent" class="sentence-content"></div>
+      </section>
+
+      <section class="card vocab-card hidden" id="vocabCard" aria-labelledby="vocab-title">
+        <header class="card-header">
+          <div class="card-header-left">
+            <span class="card-icon vocab-badge" aria-hidden="true">🔊</span>
+            <div>
+              <h2 id="vocab-title">Học từ vựng &amp; phát âm</h2>
+              <p class="muted" id="vocabMeta">Chọn môn Tiếng Anh để xem từ vựng theo tuần/chủ đề.</p>
+            </div>
+          </div>
+          <div class="card-tools">
+            <label class="toggle">
+              <input type="checkbox" id="showVocabMeaning" checked />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Hiện nghĩa tiếng Việt</span>
+            </label>
+          </div>
+        </header>
+
+        <div class="vocab-toolbar">
+          <p class="vocab-hint">Bấm <strong>🔊 Nghe</strong> để phát âm. Bấm vào thẻ để ẩn/hiện nghĩa.</p>
+          <button class="btn btn-ghost btn-small" id="speakAllBtn" type="button">🔊 Nghe tất cả</button>
+        </div>
+
+        <div class="vocab-grid" id="vocabGrid">
+          <p class="muted">Chưa có từ vựng cho lựa chọn này.</p>
+        </div>
+      </section>
+
+      <div class="lesson-cta">
+        <button class="btn btn-primary" id="startPracticeBtn" type="button">
+          <span class="btn-icon" aria-hidden="true">✏️</span> Sang phần Bài tập để luyện ngay
+        </button>
+        <p class="muted">Bé đã đọc xong bài? Bấm để hệ thống tạo đề luyện tập theo đúng nội dung vừa học.</p>
+      </div>
+    </div>
+
+    <!-- ===== 3. Bài tập ===== -->
+    <div id="exerciseView" class="view-panel hidden" role="tabpanel" aria-labelledby="tabExercise">
+      <section class="panel worksheet" aria-labelledby="worksheet-title">
+        <div class="worksheet-head">
+          <div class="panel-head compact">
+            <span class="step-badge alt">2</span>
+            <div>
+              <h2 id="worksheet-title">Đề bài của bé</h2>
+              <p class="muted" id="worksheetMeta">Hãy bấm "Tạo bài tập ngẫu nhiên" để bắt đầu.</p>
+            </div>
+          </div>
+          <div class="worksheet-tools">
+            <label class="toggle">
+              <input type="checkbox" id="showAnswers" />
+              <span class="toggle-ui"></span>
+              <span class="toggle-label">Hiện đáp án (phụ huynh)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="paper" id="paper">
+          <div class="paper-top">
+            <div class="paper-brand">
+              <span class="paper-logo" aria-hidden="true">✏️</span>
+              <div>
+                <p class="paper-title">PHIẾU BÀI TẬP</p>
+                <p class="paper-sub" id="paperSub">Lớp 2 • Toán • Tuần 27</p>
+              </div>
+            </div>
+            <div class="student-info">
+              <label class="student-name">Họ và tên:
+                <input id="studentName" class="student-name-input" type="text" placeholder="Nhập tên bé..." />
+              </label>
+              <span class="paper-date">Ngày: <span id="todayDate"></span></span>
+            </div>
+          </div>
+
+          <div class="focus-line" id="focusLine">
+            <strong>Trọng tâm:</strong> <span id="focusText">—</span>
+          </div>
+
+          <ol class="question-list" id="questionList">
+            <li class="empty-state">
+              <div class="empty-icon">📚</div>
+              <p class="empty-title">Chưa có đề bài</p>
+              <p>Chọn lớp, môn, tuần rồi bấm <strong>Tạo bài tập ngẫu nhiên</strong>. Mỗi lần bấm sẽ ra một đề mới.</p>
+            </li>
+          </ol>
+
+          <div class="paper-footer">
+            <div class="score-box">Điểm: <span id="scoreInline">____</span> / <span id="totalScore">0</span></div>
+            <div class="wish">🌟 Cố gắng lên nhé!</div>
+          </div>
+        </div>
+
+        <div class="grade-bar">
+          <div class="grade-actions">
+            <button class="btn btn-primary" id="gradeBtn" type="button">
+              <span class="btn-icon" aria-hidden="true">📝</span> Chấm tất cả
+            </button>
+            <button class="btn btn-ghost" id="resetAnswersBtn" type="button">
+              <span class="btn-icon" aria-hidden="true">🧹</span> Làm lại từ đầu
+            </button>
+          </div>
+          <p class="grade-note">Mẹo: Bé bấm <strong>"Nộp"</strong> ở từng câu để biết đúng/sai ngay. Khi xong hết, bấm <strong>"Chấm tất cả"</strong> để xem tổng kết và gợi ý ôn tập.</p>
+        </div>
+
+        <div class="result-panel" id="resultPanel" aria-live="polite">
+          <div class="result-head">
+            <div class="result-score-ring">
+              <div class="ring" id="scoreRing"><span id="scorePercent">0%</span></div>
+              <p class="ring-label">Kết quả</p>
+            </div>
+            <div class="result-summary">
+              <h3 id="resultTitle">Kết quả bài làm</h3>
+              <p class="result-line" id="resultLine">Chưa chấm điểm.</p>
+              <div class="result-stats">
+                <span class="stat good">✅ Đúng: <strong id="statCorrect">0</strong></span>
+                <span class="stat bad">❌ Sai: <strong id="statWrong">0</strong></span>
+                <span class="stat warn">🟡 Cần phụ huynh chấm: <strong id="statManual">0</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="result-advice">
+            <h4>Gợi ý cho phụ huynh</h4>
+            <p id="adviceText">Sau khi chấm điểm, hệ thống sẽ gợi ý nội dung con cần ôn lại.</p>
+            <ul id="adviceList" class="advice-list"></ul>
+          </div>
+
+          <div class="result-share">
+            <button class="btn btn-ghost" id="shareResultBtn" type="button"><span class="btn-icon" aria-hidden="true">📤</span> Chia sẻ cho phụ huynh (Zalo/...)</button>
+            <button class="btn btn-ghost" id="copyResultBtn" type="button"><span class="btn-icon" aria-hidden="true">📋</span> Sao chép kết quả</button>
+            <p class="share-note" id="shareNote">Trên điện thoại có Zalo, bấm "Chia sẻ..." để gửi nhanh. Nếu không được, bấm "Sao chép kết quả" rồi dán vào Zalo.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p class="footer-author">👨‍🏫 Tác giả: <strong>Giáo sư Dương Văn Sinh</strong> — Biên soạn nội dung bài học, hệ thống bài tập và ứng dụng học tập tiểu học.</p>
+    <p><strong>Mẹo cho phụ huynh:</strong> cho bé đọc mục <strong>Bài học</strong> trước, rồi chuyển sang <strong>Bài tập</strong> để tự nhập đáp án. Bé bấm <strong>"Nộp"</strong> từng câu để biết đúng/sai ngay, hoặc bấm <strong>"Chấm tất cả"</strong> để xem điểm %, gợi ý phần cần ôn lại. Câu tự luận có nút <strong>Đúng / Chưa đúng</strong> để phụ huynh chấm.</p>
+    <p class="footer-small">Nội dung bám sát Chương trình GDPT 2026 – Chương trình GDPT 2018 được sửa đổi, bổ sung theo Thông tư 101/2026/TT-BGDĐT (lớp 1–5; năm học 2026–2027). Ứng dụng tạo đề ngẫu nhiên để luyện tập, không thay thế sách giáo khoa.</p>
+  </footer>
+
+  <script src="data/curriculum.js"></script>
+  <script src="data/topic-map.js"></script>
+  <script src="data/lessons-math.js"></script>
+  <script src="data/lessons-vi.js"></script>
+  <script src="data/lessons-en.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

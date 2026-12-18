@@ -1,0 +1,8 @@
+# Hệ điều hành / trình soạn thảo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Nhật ký, tệp tạm
+*.log
+*.tmp
