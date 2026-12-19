@@ -3157,16 +3157,25 @@
     const i = Math.max(0, Math.min(PET_STAGE_NAMES.length - 1, (stage || 1) - 1));
     return PET_STAGE_NAMES[i];
   }
+  // Đói quá 1 ngày (24 giờ) không được cho ăn thì thú cưng bị ốm.
+  const PET_SICK_AFTER = 24 * 60 * 60 * 1000;
+  function petIsSick(pet){
+    if(!pet) return false;
+    if((pet.food || 0) > 0) return false;
+    const since = pet.hungryAt || 0;
+    return !!since && (Date.now() - since) >= PET_SICK_AFTER;
+  }
   let petEvolveFlash = '';
   // Vẽ thú cưng "3D" bằng CSS (khối cầu có chiều sâu, mắt, tai, đuôi chuyển động).
   // mood: 'hungry' khi chưa có thức ăn (mặt buồn + kêu), 'fed' khi đã có thức ăn (vui vẻ).
   function petAvatarHtml(id, mood, stage){
     const def = petById(id);
-    const hungry = mood === 'hungry';
+    const sick = mood === 'sick';
+    const hungry = mood === 'hungry' || sick;
     const st = Math.max(1, Math.min(PET_MAX_STAGE, Number(stage) || 1));
-    return `<div class="pet3d pet3d-${def.id} stage-${st} ${hungry ? 'pet-hungry' : 'pet-fed'}" role="img" aria-label="${escapeHtml(def.name)}${hungry ? ' đang đói' : ' đang vui'} – bậc ${st}">
+    return `<div class="pet3d pet3d-${def.id} stage-${st} ${hungry ? 'pet-hungry' : 'pet-fed'}${sick ? ' pet-sick' : ''}" role="img" aria-label="${escapeHtml(def.name)}${sick ? ' đang ốm đói' : hungry ? ' đang đói' : ' đang vui'} – bậc ${st}">
       <div class="pet3d-aura" aria-hidden="true"></div>
-      ${hungry ? `<div class="pet3d-bubble" aria-hidden="true">${escapeHtml(def.sound || '')}</div>` : ''}
+      ${hungry ? `<div class="pet3d-bubble" aria-hidden="true">${sick ? '🤒 Ốm mất rồi…' : escapeHtml(def.sound || '')}</div>` : ''}
       <div class="pet3d-shadow"></div>
       <div class="pet3d-body">
         <div class="pet3d-tail"></div>
@@ -3192,9 +3201,10 @@
   }
   function ensurePet(p){
     if(!p) return null;
-    if(!p.pet) p.pet = {id:'cat', food:0, fed:0, points:0};
+    if(!p.pet) p.pet = {id:'cat', food:0, fed:0, points:0, hungryAt:Date.now()};
     if(!PETS.some(x => x.id === p.pet.id)) p.pet.id = 'cat';
     if(typeof p.pet.points !== 'number') p.pet.points = 0;
+    if(typeof p.pet.hungryAt !== 'number') p.pet.hungryAt = (p.pet.food || 0) > 0 ? 0 : Date.now();
     return p.pet;
   }
   function updatePetWidget(){
@@ -3209,7 +3219,7 @@
     if(face){
       face.setAttribute('aria-label', 'Thú cưng: ' + def.name);
       face.title = def.name + ' – bấm để chọn thú cưng khác';
-      const mood = pet.food > 0 ? 'fed' : 'hungry';
+      const mood = pet.food > 0 ? 'fed' : petIsSick(pet) ? 'sick' : 'hungry';
       const stage = petStage(pet);
       if(face.dataset.pet !== def.id || face.dataset.mood !== mood || face.dataset.stage !== String(stage)){
         face.dataset.pet = def.id;
@@ -3248,6 +3258,8 @@
     const pet = ensurePet(p);
     const def = petById(pet.id);
     const stage = petStage(pet);
+    const sick = petIsSick(pet);
+    const mood = pet.food > 0 ? 'fed' : sick ? 'sick' : 'hungry';
     const points = pet.points || 0;
     const inStage = stage >= PET_MAX_STAGE ? PET_STAGE_POINTS : (points % PET_STAGE_POINTS);
     const pct = Math.round((inStage / PET_STAGE_POINTS) * 100);
@@ -3257,8 +3269,9 @@
     body.innerHTML = `
       ${flash ? `<p class="evolve-flash">${flash}</p>` : ''}
       <div class="pet-stage">
-        <div class="pet-big" id="petBig">${petAvatarHtml(pet.id, pet.food > 0 ? 'fed' : 'hungry', stage)}</div>
-        <p class="pet-bubble">${escapeHtml(def.name)} ${pet.food > 0 ? 'đang vui vẻ chờ được cho ăn!' : `đang đói bụng kêu "${escapeHtml(def.sound || '')}" – bé làm bài đúng để nhận thức ăn nhé!`}</p>
+        <div class="pet-big" id="petBig">${petAvatarHtml(pet.id, mood, stage)}</div>
+        <p class="pet-bubble">${escapeHtml(def.name)} ${pet.food > 0 ? 'đang vui vẻ chờ được cho ăn!' : sick ? 'đang ốm vì đói – bé làm bài đúng để có thức ăn chăm bạn ấy nhé!' : `đang đói bụng kêu "${escapeHtml(def.sound || '')}" – bé làm bài đúng để nhận thức ăn nhé!`}</p>
+        ${sick ? '<p class="pet-sick-note">🤒 Thú cưng bị ốm đói rồi – cho ăn là khoẻ lại ngay!</p>' : ''}
         <div class="pet-stage-row"><span class="stage-badge">Bậc ${stage}/${PET_MAX_STAGE}</span><span class="stage-name">${petStageName(stage)}</span></div>
         <div class="bar-track stage-track"><div class="bar-fill" style="width:${pct}%"></div></div>
         <p class="stage-note">${stage >= PET_MAX_STAGE ? 'Đã đạt bậc tối đa – Hung thú thượng cổ đã thức tỉnh!' : `${inStage}/${PET_STAGE_POINTS} điểm tới bậc ${stage + 1} – ${nextName}`}</p>
@@ -3301,6 +3314,7 @@
     pet.food--;
     pet.fed++;
     pet.points = (pet.points || 0) + PET_FEED_POINTS;
+    pet.hungryAt = pet.food > 0 ? 0 : Date.now();
     const after = petStage(pet);
     if(after > before){
       const def = petById(pet.id);
@@ -3391,7 +3405,9 @@
     }
     if(status === 'correct' && !q._foodEarned){
       q._foodEarned = true;
-      ensurePet(p).food++;
+      const pet = ensurePet(p);
+      pet.food++;
+      if(pet.food > 0) pet.hungryAt = 0;
       updatePetWidget();
       petCelebrate();
     }
