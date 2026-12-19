@@ -2989,7 +2989,7 @@
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
         u.lang = 'en-US';
-        u.rate = 0.85;
+        u.rate = 0.7;
         // try to pick an English voice
         const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
         const enVoice = voices.find(v => /en-US/i.test(v.lang)) || voices.find(v => /en/i.test(v.lang));
@@ -3018,12 +3018,12 @@
       if(i >= words.length) return;
       const u = new SpeechSynthesisUtterance(words[i++]);
       u.lang = 'en-US';
-      u.rate = 0.8;
+      u.rate = 0.7;
       const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
       const enVoice = voices.find(v => /en-US/i.test(v.lang)) || voices.find(v => /en/i.test(v.lang));
       if(enVoice) u.voice = enVoice;
-      u.onend = () => setTimeout(next, 350);
-      u.onerror = () => setTimeout(next, 350);
+      u.onend = () => setTimeout(next, 600);
+      u.onerror = () => setTimeout(next, 600);
       window.speechSynthesis.speak(u);
     };
     next();
