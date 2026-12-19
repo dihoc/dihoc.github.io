@@ -2423,19 +2423,26 @@
         builder.classList.remove('is-done');
         return;
       }
-      const act = e.target.closest('[data-action="builder-check"], [data-action="builder-reset"]');
+      const act = e.target.closest('[data-action="builder-check"], [data-action="builder-reset"], [data-action="builder-speak"]');
       if(act){
         const builder = act.closest('.builder');
         if(!builder) return;
         const fb = builder.querySelector('.builder-feedback');
-        if(act.getAttribute('data-action') === 'builder-check'){
+        const got = Array.from(builder.querySelectorAll('.builder-answer .builder-word')).map(b => b.getAttribute('data-bword')).join(' ');
+        const action = act.getAttribute('data-action');
+        if(action === 'builder-speak'){
+          if(got) speakWord(got, act);
+          else if(fb){ fb.textContent = 'Bé ghép được câu rồi hãy nghe nhé!'; fb.className = 'builder-feedback warn'; }
+          return;
+        }
+        if(action === 'builder-check'){
           const target = builder.getAttribute('data-sentence') || '';
-          const got = Array.from(builder.querySelectorAll('.builder-answer .builder-word')).map(b => b.getAttribute('data-bword')).join(' ');
           const norm = s => String(s).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
           if(!got){ if(fb){ fb.textContent = 'Bé hãy bấm các từ để ghép câu trước nhé!'; fb.className = 'builder-feedback warn'; } return; }
           const ok = norm(got) === norm(target);
           if(fb){ fb.textContent = ok ? '✅ Chính xác! Bé đọc to câu này 3 lần nhé.' : '❌ Chưa đúng thứ tự. Bé đọc lại nghĩa rồi sắp xếp lại nhé.'; fb.className = 'builder-feedback ' + (ok ? 'ok' : 'bad'); }
           builder.classList.toggle('is-done', ok);
+          if(ok) speakWord(target);
         } else {
           const pool = builder.querySelector('.builder-pool');
           const answer = builder.querySelector('.builder-answer');
@@ -2708,6 +2715,7 @@
       <div class="builder-answer" aria-label="Câu đang ghép"></div>
       <div class="builder-pool">${shuffled.map(word).join('')}</div>
       <div class="builder-actions">
+        <button type="button" class="mini-btn" data-action="builder-speak">🔊 Nghe câu bé ghép</button>
         <button type="button" class="mini-btn" data-action="builder-check">Kiểm tra</button>
         <button type="button" class="mini-btn alt" data-action="builder-reset">Làm lại</button>
       </div>
@@ -2747,7 +2755,7 @@
 
     if (words.length){
       const chipHtml = list => list.map(item =>
-        `<span class="word-chip"><b>${escapeHtml(item.word)}</b><i>${escapeHtml(item.meaning)}</i></span>`).join('');
+        `<span class="word-chip"><b>${escapeHtml(item.word)}</b><i>${escapeHtml(item.meaning)}</i><button type="button" class="chip-speak" data-speak="${escapeHtml(item.word)}" aria-label="Nghe đọc từ ${escapeHtml(item.word)}">🔊</button></span>`).join('');
       const first = words.slice(0, 12);
       const rest = words.slice(12);
       blocks.push(lessonBlock(`Từ khóa cần nhớ <span class="lesson-sub-count">${words.length} từ · ${vocabGroups.length} nhóm</span>`,
