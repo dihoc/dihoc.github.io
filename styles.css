@@ -2362,3 +2362,62 @@ body { font-size: 16px; }
 .review-q { margin: 0 0 3px; font-size: 14px; font-weight: 800; color: #33445e; white-space: pre-line; }
 .review-user { margin: 0; font-size: 13.5px; color: #b0503a; }
 .review-answer { margin: 2px 0 6px; font-size: 13.5px; color: #4b5a72; white-space: pre-line; }
+
+/* Bộ phận tiến hoá hiện dần theo cấp */
+.pet3d-crest,
+.pet3d-crown,
+.pet3d-star,
+.pet3d-wings,
+.pet3d-flames,
+.pet3d-fang { display: none; }
+
+/* Cấp 2+: ngôi sao trên trán */
+.pet3d.stage-2 .pet3d-star { display: block; position: absolute; top: 1.1em; left: 50%; width: 0.9em; height: 0.9em; margin-left: -0.45em; background: #ffd166; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); z-index: 3; }
+
+/* Cấp 4+: sừng */
+.pet3d.stage-4 .pet3d-crest { display: block; position: absolute; top: -1.3em; left: 50%; width: 5em; height: 2em; margin-left: -2.5em; z-index: 1; }
+.pet3d-crest i { position: absolute; bottom: 0; width: 1.3em; height: 1.9em; background: linear-gradient(180deg, #fff4d6, #e8cf9a); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.pet3d-crest i:first-child { left: 0.7em; transform: rotate(-14deg); }
+.pet3d-crest i:last-child { right: 0.7em; transform: rotate(14deg); }
+.pet3d.stage-9 .pet3d-crest i { height: 2.5em; background: linear-gradient(180deg, #e6d6ff, #9a7bd6); }
+.pet3d.stage-10 .pet3d-crest i { height: 2.9em; background: linear-gradient(180deg, #ffb3a6, #b3121f); }
+
+/* Cấp 5+: cánh */
+.pet3d.stage-5 .pet3d-wings { display: block; position: absolute; left: 50%; bottom: 2.6em; width: 11em; height: 4.4em; margin-left: -5.5em; }
+.pet3d-wings::before,
+.pet3d-wings::after { content: ""; position: absolute; bottom: 0; width: 3.4em; height: 4.2em; background: linear-gradient(180deg, #ffffff, #dfe9ff); border-radius: 60% 60% 40% 40%; box-shadow: inset 0 -0.4em 0.6em rgba(90, 110, 160, 0.18); }
+.pet3d-wings::before { left: 0; transform: rotate(-24deg); }
+.pet3d-wings::after { right: 0; transform: rotate(24deg); }
+.pet3d.stage-10 .pet3d-wings::before,
+.pet3d.stage-10 .pet3d-wings::after { width: 4.2em; height: 4.8em; background: linear-gradient(180deg, #ff8a7a, #7a1010); }
+
+/* Cấp 6+: lửa */
+.pet3d.stage-6 .pet3d-flames { display: block; position: absolute; inset: 2em 1em 1em; background: radial-gradient(circle at 50% 75%, rgba(255, 180, 80, 0.3), transparent 65%); }
+.pet3d.stage-10 .pet3d-flames { background: radial-gradient(circle at 50% 70%, rgba(255, 70, 40, 0.45), transparent 68%); animation: pet3d-flames 1.2s ease-in-out infinite alternate; }
+@keyframes pet3d-flames {
+  from { opacity: 0.7; transform: scale(1); }
+  to { opacity: 1; transform: scale(1.12); }
+}
+
+/* Cấp 8+: vương miện */
+.pet3d.stage-8 .pet3d-crown { display: block; position: absolute; top: -1.7em; left: 50%; width: 3.2em; height: 1.9em; margin-left: -1.6em; background: linear-gradient(180deg, #ffe27a, #f2b223); clip-path: polygon(0 100%, 0 30%, 25% 60%, 50% 0, 75% 60%, 100% 30%, 100% 100%); z-index: 3; filter: drop-shadow(0 0.2em 0.3em rgba(180, 130, 20, 0.35)); }
+.pet3d.stage-10 .pet3d-crown { display: none; }
+
+/* Cấp 10: nanh */
+.pet3d.stage-10 .pet3d-fang { display: block; position: absolute; top: 5em; width: 0.45em; height: 0.8em; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pet3d-fang-l { left: calc(50% - 0.62em); }
+.pet3d-fang-r { left: calc(50% + 0.17em); }
+
+/* Mắt to hơn theo cấp (trừ lúc đói/ốm) */
+.pet3d.stage-3:not(.pet-hungry) .pet3d-eye { width: 1.2em; height: 1.4em; }
+.pet3d.stage-6:not(.pet-hungry) .pet3d-eye { width: 1.3em; height: 1.5em; }
+
+/* Cấp 9–10: sắc màu huyền bí (không áp dụng khi đang ốm) */
+.pet3d.stage-9:not(.pet-sick) { filter: hue-rotate(-14deg) saturate(1.08); }
+.pet3d.stage-10:not(.pet-sick) { filter: hue-rotate(-24deg) saturate(1.25) contrast(1.04); }
+
+/* Thang tiến hoá trong bảng thú cưng */
+.pet-ladder { display: flex; justify-content: center; gap: 0.35em; flex-wrap: wrap; }
+.ladder-step { width: 1.7em; height: 1.7em; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; color: #8a93a3; background: #f4f1ea; border: 1px solid #e6e0d4; border-radius: 50%; }
+.ladder-step.passed { color: #fff; background: #56c7b6; border-color: #3fb3a1; }
+.ladder-step.current { color: #fff; background: #2bb3a3; border-color: #1c8a7d; box-shadow: 0 0 0 3px rgba(43, 179, 163, 0.2); }

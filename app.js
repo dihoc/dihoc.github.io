@@ -3242,9 +3242,11 @@
     const lv = Math.max(0, Math.min(PET_MAX_LEVEL, Number(level) || 0));
     return `<div class="pet3d pet3d-${def.id} stage-${lv} ${hungry ? 'pet-hungry' : 'pet-fed'}${sick ? ' pet-sick' : ''}" role="img" aria-label="${escapeHtml(def.name)}${sick ? ' đang ốm đói' : hungry ? ' đang đói' : ' đang vui'} – cấp ${lv}">
       <div class="pet3d-aura" aria-hidden="true"></div>
+      <div class="pet3d-flames" aria-hidden="true"></div>
       ${hungry ? `<div class="pet3d-bubble" aria-hidden="true">${sick ? '🤒 Ốm mất rồi…' : escapeHtml(def.sound || '')}</div>` : ''}
       <div class="pet3d-shadow"></div>
       <div class="pet3d-body">
+        <div class="pet3d-wings" aria-hidden="true"></div>
         <div class="pet3d-tail"></div>
         <div class="pet3d-torso"><span class="pet3d-belly"></span><span class="pet3d-shell"></span></div>
         <div class="pet3d-paw pet3d-paw-l"></div>
@@ -3254,9 +3256,14 @@
           <div class="pet3d-ear pet3d-ear-r"></div>
           <div class="pet3d-horn"></div>
           <div class="pet3d-beak"></div>
+          <div class="pet3d-crest" aria-hidden="true"><i></i><i></i></div>
+          <div class="pet3d-crown" aria-hidden="true"></div>
+          <div class="pet3d-star" aria-hidden="true"></div>
           <div class="pet3d-face">
             <div class="pet3d-eye pet3d-eye-l"><i></i></div>
             <div class="pet3d-eye pet3d-eye-r"><i></i></div>
+            <span class="pet3d-fang pet3d-fang-l" aria-hidden="true"></span>
+            <span class="pet3d-fang pet3d-fang-r" aria-hidden="true"></span>
             <div class="pet3d-cheek pet3d-cheek-l"></div>
             <div class="pet3d-cheek pet3d-cheek-r"></div>
             <div class="pet3d-nose"></div>
@@ -3342,6 +3349,7 @@
         <p class="pet-bubble">${escapeHtml(def.name)} ${pet.food > 0 ? 'đang vui vẻ chờ được cho ăn!' : sick ? 'đang ốm vì đói – bé làm bài đúng để có thức ăn chăm bạn ấy nhé!' : `đang đói bụng kêu "${escapeHtml(def.sound || '')}" – bé làm bài đúng để nhận thức ăn nhé!`}</p>
         ${sick ? '<p class="pet-sick-note">🤒 Thú cưng bị ốm đói rồi – cho ăn là khoẻ lại ngay!</p>' : ''}
         <div class="pet-stage-row"><span class="stage-badge">Cấp ${level}/${PET_MAX_LEVEL}</span><span class="stage-name">${petLevelName(level)}</span></div>
+        <div class="pet-ladder" aria-hidden="true">${PET_LEVEL_NAMES.map((nm, i) => `<span class="ladder-step${i === level ? ' current' : ''}${i < level ? ' passed' : ''}" title="${escapeHtml(nm)}">${i}</span>`).join('')}</div>
         <div class="bar-track stage-track"><div class="bar-fill" style="width:${pct}%"></div></div>
         <p class="stage-note">${level >= PET_MAX_LEVEL ? 'Đã đạt cấp tối đa – Hung thú thượng cổ đã thức tỉnh!' : `${inLevel}/${PET_STAGE_POINTS} điểm tới cấp ${level + 1} – ${nextName}`}</p>
         <div class="pet-meter">
