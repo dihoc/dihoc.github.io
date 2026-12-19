@@ -2383,6 +2383,59 @@
       speakWord(btn.getAttribute('data-speak'), btn);
     });
 
+    // bài học: nghe phát âm, ghép câu, luyện dạng kiến thức
+    const lessonContentEl = $('lessonContent');
+    if(lessonContentEl) lessonContentEl.addEventListener('click', (e) => {
+      const speak = e.target.closest('[data-speak]');
+      if(speak){ speakWord(speak.getAttribute('data-speak'), speak); return; }
+      const practice = e.target.closest('[data-practice-tag]');
+      if(practice){
+        quickPractice(practice.getAttribute('data-practice-subject') || state.subject,
+          Number(practice.getAttribute('data-practice-grade')) || state.grade,
+          practice.getAttribute('data-practice-tag'));
+        return;
+      }
+      const wordBtn = e.target.closest('.builder-word');
+      if(wordBtn){
+        const builder = wordBtn.closest('.builder');
+        if(!builder) return;
+        const pool = builder.querySelector('.builder-pool');
+        const answer = builder.querySelector('.builder-answer');
+        if(!pool || !answer) return;
+        if(answer.contains(wordBtn)) pool.appendChild(wordBtn); else answer.appendChild(wordBtn);
+        const fb = builder.querySelector('.builder-feedback');
+        if(fb){ fb.textContent = ''; fb.className = 'builder-feedback'; }
+        builder.classList.remove('is-done');
+        return;
+      }
+      const act = e.target.closest('[data-action="builder-check"], [data-action="builder-reset"]');
+      if(act){
+        const builder = act.closest('.builder');
+        if(!builder) return;
+        const fb = builder.querySelector('.builder-feedback');
+        if(act.getAttribute('data-action') === 'builder-check'){
+          const target = builder.getAttribute('data-sentence') || '';
+          const got = Array.from(builder.querySelectorAll('.builder-answer .builder-word')).map(b => b.getAttribute('data-bword')).join(' ');
+          const norm = s => String(s).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+          if(!got){ if(fb){ fb.textContent = 'Bé hãy bấm các từ để ghép câu trước nhé!'; fb.className = 'builder-feedback warn'; } return; }
+          const ok = norm(got) === norm(target);
+          if(fb){ fb.textContent = ok ? '✅ Chính xác! Bé đọc to câu này 3 lần nhé.' : '❌ Chưa đúng thứ tự. Bé đọc lại nghĩa rồi sắp xếp lại nhé.'; fb.className = 'builder-feedback ' + (ok ? 'ok' : 'bad'); }
+          builder.classList.toggle('is-done', ok);
+        } else {
+          const pool = builder.querySelector('.builder-pool');
+          const answer = builder.querySelector('.builder-answer');
+          if(pool && answer){ Array.from(answer.querySelectorAll('.builder-word')).forEach(w => pool.appendChild(w)); }
+          if(fb){ fb.textContent = ''; fb.className = 'builder-feedback'; }
+          builder.classList.remove('is-done');
+        }
+      }
+    });
+    const sentenceContentEl = $('sentenceContent');
+    if(sentenceContentEl) sentenceContentEl.addEventListener('click', (e) => {
+      const speak = e.target.closest('[data-speak]');
+      if(speak) speakWord(speak.getAttribute('data-speak'), speak);
+    });
+
     // manual mark / per-question submit delegation
     $('questionList').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-action]');
@@ -2504,12 +2557,12 @@
     (tags || []).forEach(tag => {
       const lesson = lessonForTag(subject, tag);
       if (!lesson) return;
-      if (!found.has(lesson.key)) found.set(lesson.key, { lesson: lesson, count: 0 });
+      if (!found.has(lesson.key)) found.set(lesson.key, { lesson: lesson, count: 0, tag: tag });
       found.get(lesson.key).count++;
     });
     return Array.from(found.values())
       .sort((a, b) => b.count - a.count)
-      .map(item => item.lesson);
+      .map(item => Object.assign({}, item.lesson, { tag: item.tag }));
   }
 
   function lessonBlock(title, body, className){
@@ -2535,7 +2588,12 @@
       'lesson-study');
   }
 
-  function extraLessonHtml(lesson, index){
+  function practiceBtnHtml(lesson, subject){
+    if (!lesson.tag) return '';
+    return `<button type="button" class="mini-btn practice-btn" data-practice-tag="${escapeHtml(lesson.tag)}" data-practice-subject="${escapeHtml(subject)}" data-practice-grade="${state.grade}">✏️ Luyện dạng này</button>`;
+  }
+
+  function extraLessonHtml(lesson, index, subject){
     const ex = lesson.example;
     const steps = (ex && ex.steps) || [];
     return `
@@ -2549,6 +2607,7 @@
             <div class="example-answer"><strong>Đáp án:</strong> ${escapeHtml(ex.answer)}</div>` : ''}
           <p class="lesson-sub-note"><strong>Lỗi thường gặp:</strong> ${escapeHtml(lesson.mistake)}</p>
           <p><strong>Mẹo nhớ nhanh:</strong> ${escapeHtml(lesson.tip)}</p>
+          <div class="lesson-actions">${practiceBtnHtml(lesson, subject)}</div>
         </div>
       </details>`;
   }
@@ -2574,7 +2633,8 @@
     </div>`);
     blocks.push(lessonBlock('Mục tiêu bài học', `<p>${escapeHtml(main.goal)}</p>`, 'lesson-goal'));
     blocks.push(lessonBlock('Quy tắc cần nhớ',
-      `<ul class="rule-list">${main.rules.map(rule => `<li>${escapeHtml(rule)}</li>`).join('')}</ul>`,
+      `<ul class="rule-list">${main.rules.map(rule => `<li>${escapeHtml(rule)}</li>`).join('')}</ul>
+       <div class="lesson-actions">${practiceBtnHtml(main, subject)}</div>`,
       'lesson-rules'));
     blocks.push(lessonBlock('Ví dụ mẫu', exampleHtml(main.example), 'lesson-example'));
     blocks.push(lessonBlock('Lỗi thường gặp', `<p>${escapeHtml(main.mistake)}</p>`, 'lesson-mistake'));
@@ -2584,12 +2644,60 @@
       blocks.push(`<article class="lesson-block lesson-more">
         <h3>Mở rộng thêm <span class="lesson-sub-count">${extras.length} bài học liên quan</span></h3>
         <p class="muted">Toàn bộ các bài học liên quan trong cùng tuần/chủ đề. Bấm vào từng bài để xem mục tiêu, quy tắc, ví dụ, lỗi thường gặp và mẹo nhớ.</p>
-        <div class="lesson-more-list">${extras.map(extraLessonHtml).join('')}</div>
+        <div class="lesson-more-list">${extras.map((l, i) => extraLessonHtml(l, i, subject)).join('')}</div>
       </article>`);
     }
     blocks.push(programBlock(subject, state.grade));
 
     return blocks;
+  }
+
+  function speakButtonHtml(text){
+    if (!text) return '';
+    return `<button type="button" class="speak-btn" data-speak="${escapeHtml(text)}" aria-label="Nghe đọc">🔊 Nghe</button>`;
+  }
+
+  function guideLessonHtml(guide, index, open){
+    const examples = (guide.examples || []).map(ex => `
+      <li class="guide-ex">
+        <span class="ex-en">${escapeHtml(ex.en)} ${speakButtonHtml(ex.en)}</span>
+        <span class="ex-vi">${escapeHtml(ex.vi)}</span>
+      </li>`).join('');
+    return `<details class="guide-lesson"${open ? ' open' : ''}>
+      <summary>
+        <span class="guide-index">${index + 1}</span>
+        <span class="guide-title">${escapeHtml(guide.title)}</span>
+        <code class="guide-formula">${escapeHtml(guide.formula)}</code>
+      </summary>
+      <div class="guide-body">
+        <p class="guide-why"><strong>Vì sao ghép như vậy?</strong> ${escapeHtml(guide.why)}</p>
+        <div class="guide-steps">
+          <h4>Ghép câu từng bước</h4>
+          <ol>${(guide.steps || []).map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
+        </div>
+        ${examples ? `<div class="guide-examples"><h4>Ví dụ và nghĩa</h4><ul>${examples}</ul></div>` : ''}
+        ${guide.mistake ? `<p class="guide-mistake"><strong>Lỗi hay gặp:</strong> ${escapeHtml(guide.mistake)}</p>` : ''}
+        ${guide.tip ? `<p class="guide-tip"><strong>💡 Mẹo nhớ:</strong> ${escapeHtml(guide.tip)}</p>` : ''}
+      </div>
+    </details>`;
+  }
+
+  function builderHtml(sentence, viMeaning){
+    const tokens = String(sentence || '').split(/\s+/).filter(Boolean);
+    if (tokens.length < 2) return '';
+    const shuffled = tokens.map(t => ({t: t, k: Math.random()})).sort((a, b) => a.k - b.k).map(x => x.t);
+    const word = t => `<button type="button" class="builder-word" data-bword="${escapeHtml(t)}">${escapeHtml(t)}</button>`;
+    return `<div class="builder" data-sentence="${escapeHtml(sentence)}">
+      <h4>🧩 Thử ghép câu</h4>
+      <p class="builder-hint">Bấm các từ theo đúng thứ tự để tạo câu có nghĩa: <em>${escapeHtml(viMeaning || '')}</em></p>
+      <div class="builder-answer" aria-label="Câu đang ghép"></div>
+      <div class="builder-pool">${shuffled.map(word).join('')}</div>
+      <div class="builder-actions">
+        <button type="button" class="mini-btn" data-action="builder-check">Kiểm tra</button>
+        <button type="button" class="mini-btn alt" data-action="builder-reset">Làm lại</button>
+      </div>
+      <p class="builder-feedback" aria-live="polite"></p>
+    </div>`;
   }
 
   function buildEnglishLesson(tags){
@@ -2638,37 +2746,16 @@
       blocks.push(lessonBlock('Quy tắc / mẫu câu cần nhớ',
         `<ul class="rule-list">${guides.slice(0, 6).map(guide =>
           `<li><strong>${escapeHtml(guide.title)}:</strong> <code>${escapeHtml(guide.formula)}</code></li>`
-        ).join('')}${guides.length > 6 ? `<li>… và ${guides.length - 6} mẫu câu / ngữ pháp khác ở phần Mẫu câu trọng tâm bên dưới.</li>` : ''}</ul>`,
+        ).join('')}${guides.length > 6 ? `<li>… và ${guides.length - 6} mẫu câu / ngữ pháp khác ở phần Mẫu câu bên dưới.</li>` : ''}</ul>`,
         'lesson-rules'));
-      const firstGuide = guides[0];
-      const firstEx = (firstGuide.examples && firstGuide.examples[0]) || { en: '', vi: '' };
-      blocks.push(lessonBlock('Ví dụ mẫu',
-        `<div class="example-question">${escapeHtml(firstEx.en)}</div>
-         <ol class="example-steps">${(firstGuide.steps || []).map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
-         <div class="example-answer"><strong>Nghĩa:</strong> ${escapeHtml(firstEx.vi)}</div>`,
-        'lesson-example'));
     }
 
     if (guides.length){
-      const mainGuide = guides[0];
-      const moreGuides = guides.slice(1);
-      const mainHtml = `<div class="phrase-list"><div class="phrase-item phrase-item-full">
-          <div class="phrase-head"><code>${escapeHtml(mainGuide.formula)}</code><span>${escapeHtml(mainGuide.title)}</span></div>
-          <p class="phrase-example"><strong>Ví dụ:</strong> <span class="ex-en">${escapeHtml(mainGuide.examples && mainGuide.examples[0] ? mainGuide.examples[0].en : '')}</span>${mainGuide.examples && mainGuide.examples[0] && mainGuide.examples[0].vi ? ` — ${escapeHtml(mainGuide.examples[0].vi)}` : ''}</p>
-        </div></div>
-        <p class="phrase-explain"><strong>Vì sao ghép như vậy?</strong> ${escapeHtml(mainGuide.why)}</p>
-        <p class="phrase-explain"><strong>Các bước ghép câu:</strong> ${(mainGuide.steps || []).map(escapeHtml).join(' → ')}</p>`;
-      const extraHtml = moreGuides.map(guide => `<div class="phrase-item phrase-item-full">
-          <div class="phrase-head"><code>${escapeHtml(guide.formula)}</code><span>${escapeHtml(guide.title)}</span></div>
-          <p class="phrase-example"><strong>Ví dụ:</strong> <span class="ex-en">${escapeHtml(guide.examples && guide.examples[0] ? guide.examples[0].en : '')}</span>${guide.examples && guide.examples[0] && guide.examples[0].vi ? ` — ${escapeHtml(guide.examples[0].vi)}` : ''}</p>
-          <p class="phrase-explain"><strong>Vì sao ghép như vậy?</strong> ${escapeHtml(guide.why)}</p>
-          <p class="phrase-explain"><strong>Các bước ghép câu:</strong> ${(guide.steps || []).map(escapeHtml).join(' → ')}</p>
-        </div>`).join('');
-      const moreHtml = moreGuides.length ? `<details class="word-more"><summary>Xem thêm ${moreGuides.length} mẫu câu / ngữ pháp khác</summary>
-          <div class="phrase-list phrase-list-more">${extraHtml}</div>
-        </details>` : '';
-      blocks.push(lessonBlock(`Mẫu câu trọng tâm <span class="lesson-sub-count">${guides.length} mẫu câu</span>`,
-        mainHtml + moreHtml,
+      const mainEx = (guides[0].examples && guides[0].examples[0]) || null;
+      blocks.push(lessonBlock(`Mẫu câu & cách đặt câu <span class="lesson-sub-count">${guides.length} mẫu câu</span>`,
+        `<p class="muted">Bấm vào từng mẫu câu để xem chi tiết: vì sao ghép như vậy, các bước ghép câu, ví dụ kèm nghĩa, lỗi hay gặp và mẹo nhớ.</p>
+         <div class="guide-lessons">${guides.map((g, i) => guideLessonHtml(g, i, i === 0)).join('')}</div>
+         ${mainEx ? builderHtml(mainEx.en, mainEx.vi) : ''}`,
         'lesson-phrases'));
     }
 
@@ -2757,7 +2844,7 @@
           <div class="pattern-box">
             <h4>Ví dụ</h4>
             <ul class="example-list">${guide.examples.map(example =>
-              `<li><span class="ex-en">${escapeHtml(example.en)}</span><span class="ex-vi">${escapeHtml(example.vi)}</span></li>`
+              `<li><span class="ex-en">${escapeHtml(example.en)} ${speakButtonHtml(example.en)}</span><span class="ex-vi">${escapeHtml(example.vi)}</span></li>`
             ).join('')}</ul>
           </div>
         </div>
