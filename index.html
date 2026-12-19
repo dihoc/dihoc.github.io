@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261218r" />
+  <link rel="stylesheet" href="styles.css?v=20261219a" />
 </head>
 <body>
   <div class="bg-shapes" aria-hidden="true">
@@ -371,14 +371,32 @@
   <footer class="site-footer">
     <p class="footer-author">👨‍🏫 Tác giả: <strong>Giáo sư Dương Văn Sinh</strong> — Biên soạn nội dung bài học, hệ thống bài tập và ứng dụng học tập tiểu học.</p>
     <p><strong>Mẹo cho phụ huynh:</strong> cho bé đọc mục <strong>Bài học</strong> trước, rồi chuyển sang <strong>Bài tập</strong> để tự nhập đáp án. Bé bấm <strong>"Nộp"</strong> từng câu để biết đúng/sai ngay, hoặc bấm <strong>"Chấm tất cả"</strong> để xem điểm %, gợi ý phần cần ôn lại. Câu tự luận có nút <strong>Đúng / Chưa đúng</strong> để phụ huynh chấm.</p>
-    <p class="footer-small">Nội dung bám sát Chương trình GDPT 2026 – Chương trình GDPT 2018 được sửa đổi, bổ sung theo Thông tư 101/2026/TT-BGDĐT (lớp 1–5; năm học 2026–2027). Ứng dụng tạo đề ngẫu nhiên để luyện tập, không thay thế sách giáo khoa.</p>
+    <p class="footer-small">Nội dung bám sát Chương trình GDPT 2026 – Chương trình GDPT 2018 được sửa đổi, bổ sung theo Thông tư 101/2026/TT-BGDĐT (lớp 1–5; năm học 2026–2027). Ứng dụng tạo đề ngẫu nhiên để luyện tập, không thay thế sách giáo khoa. <span id="buildTag" class="build-tag"></span></p>
   </footer>
 
-  <script src="data/curriculum.js?v=20261218r"></script>
-  <script src="data/topic-map.js?v=20261218r"></script>
-  <script src="data/lessons-math.js?v=20261218r"></script>
-  <script src="data/lessons-vi.js?v=20261218r"></script>
-  <script src="data/lessons-en.js?v=20261218r"></script>
-  <script src="app.js?v=20261218r"></script>
+  <script>
+    // Tự làm mới khi có bản cập nhật mới (tránh trình duyệt giữ bản cũ).
+    (function(){
+      var BUILD = '20261219a';
+      try {
+        var tag = document.getElementById('buildTag');
+        if(tag) tag.textContent = 'Phiên bản ' + BUILD + '.';
+        fetch('version.json', {cache: 'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(v){
+          if(!v || !v.build || v.build === BUILD) return;
+          var u = new URL(location.href);
+          if(u.searchParams.get('v') === v.build) return;
+          u.searchParams.set('v', v.build);
+          location.replace(u.toString());
+        }).catch(function(){});
+      } catch(e) {}
+    })();
+  </script>
+
+  <script src="data/curriculum.js?v=20261219a"></script>
+  <script src="data/topic-map.js?v=20261219a"></script>
+  <script src="data/lessons-math.js?v=20261219a"></script>
+  <script src="data/lessons-vi.js?v=20261219a"></script>
+  <script src="data/lessons-en.js?v=20261219a"></script>
+  <script src="app.js?v=20261219a"></script>
 </body>
 </html>
