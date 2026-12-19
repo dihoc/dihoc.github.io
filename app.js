@@ -3270,7 +3270,9 @@
     if(!p) return null;
     if(!p.pet) p.pet = {id:'cat', food:0, fed:0, points:0, hungryAt:Date.now()};
     if(!PETS.some(x => x.id === p.pet.id)) p.pet.id = 'cat';
-    if(typeof p.pet.points !== 'number') p.pet.points = 0;
+    // Thú cưng cũ: quy đổi điểm tiến hoá từ số lần đã cho ăn (mỗi lần 10 điểm).
+    const fromFed = (p.pet.fed || 0) * PET_FEED_POINTS;
+    if(typeof p.pet.points !== 'number' || p.pet.points < fromFed) p.pet.points = fromFed;
     if(typeof p.pet.hungryAt !== 'number') p.pet.hungryAt = (p.pet.food || 0) > 0 ? 0 : Date.now();
     return p.pet;
   }
