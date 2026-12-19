@@ -1295,6 +1295,8 @@
       seen.add(key);
       q._genKey = item.tag;
       q.tag = q.skill || item.tag;
+      q._subject = subject;
+      q._grade = grade;
       questions.push(q);
       return true;
     };
@@ -1349,6 +1351,8 @@
         if(!q || !q.text) break;
         q._genKey = item.tag;
         q.tag = q.skill || item.tag;
+        q._subject = subject;
+        q._grade = grade;
         questions.push(q);
       }
     }
@@ -1842,6 +1846,7 @@
       if(statusEl){ statusEl.classList.add('bad'); statusEl.textContent = isManual ? '❌ Phụ huynh xác nhận: Chưa đúng. Cần ôn lại.' : '❌ Chưa đúng. Hãy thử lại hoặc xem gợi ý bên dưới.'; }
       if(manualEl) manualEl.classList.toggle('show', isManual);
       if(item) item.classList.add('reveal-answer');
+      if(options && options.single) toggleHelp(index);
     } else if(result.status === 'empty'){
       if(statusEl){ statusEl.classList.add('pending'); statusEl.textContent = '🟡 Bé chưa nhập đáp án. Hãy điền rồi bấm "Nộp".'; }
       if(manualEl) manualEl.classList.remove('show');
@@ -1863,7 +1868,7 @@
   }
 
   function submitOne(index){
-    gradeQuestionAt(index, {force:true});
+    gradeQuestionAt(index, {force:true, single:true});
     // show running summary (without forcing full "cham diem" tone)
     recomputeFromState(true);
   }
@@ -2075,6 +2080,86 @@
     resetResultPanel();
   }
 
+  // ---------- Trợ giúp khi không giải được ----------
+  function relatedLessonsFor(subject, tag){
+    const out = [];
+    if(subject === 'tieng-anh'){
+      const label = VOCAB_LABEL[tag];
+      if(label) out.push({title: 'Từ vựng: ' + label});
+      const keys = (EN_GUIDES.map || {})[tag] || [];
+      keys.slice(0, 3).forEach(k => { const g = EN_GUIDES.guides[k]; if(g) out.push({title: g.title}); });
+    } else {
+      const lesson = lessonForTag(subject, tag);
+      if(lesson) out.push({title: lesson.title});
+    }
+    return out;
+  }
+  function hintFor(q){
+    if(q.hint) return q.hint;
+    const subject = q._subject || state.subject;
+    const tag = q._genKey || '';
+    if(subject === 'tieng-anh'){
+      const keys = (EN_GUIDES.map || {})[tag] || [];
+      for(let i=0;i<keys.length;i++){
+        const g = EN_GUIDES.guides[keys[i]];
+        if(!g) continue;
+        if(g.steps && g.steps.length) return g.steps[0];
+        if(g.why) return g.why;
+      }
+      return 'Đọc to câu hỏi, xác định từ khóa rồi nhớ lại mẫu câu đã học.';
+    }
+    const lesson = lessonForTag(subject, tag);
+    if(lesson){
+      if(lesson.rules && lesson.rules.length) return lesson.rules[0];
+      if(lesson.goal) return lesson.goal;
+    }
+    return 'Đọc kỹ đề, gạch chân số liệu và câu hỏi. Bé thử làm từng bước ra nháp rồi kiểm tra lại.';
+  }
+  function solutionFor(q){
+    const ans = String(q.answer || '').trim();
+    const m = String(q.text || '').match(/(\d[\d\s.,]*)\s*([+\-×x*:])\s*(\d[\d\s.,]*)\s*=?\s*\?/);
+    if(m && /^\d[\d.,]*$/.test(ans)){
+      const x = m[1].trim(), y = m[3].trim(), op = m[2];
+      const opName = op === '+' ? 'cộng' : op === '-' ? 'trừ' : op === ':' ? 'chia' : 'nhân';
+      const check = op === '+' ? 'trừ' : op === '-' ? 'cộng' : op === ':' ? 'nhân' : 'chia';
+      return `Đặt tính thẳng cột rồi ${opName} từ phải sang trái: ${x} ${op} ${y} = ${ans}. Thử lại bằng phép ${check} để chắc kết quả đúng.`;
+    }
+    return ans;
+  }
+  function helpHtmlFor(q){
+    const subject = q._subject || state.subject;
+    const grade = q._grade || state.grade;
+    const tag = q._genKey || '';
+    const week = findWeekForTag(grade, subject, tag);
+    const weekInfo = week ? getWeekEntry(grade, subject, week) : null;
+    const lessons = relatedLessonsFor(subject, tag);
+    return `<div class="help-item help-hint">
+        <strong>💡 Hướng dẫn</strong>
+        <p>${escapeHtml(hintFor(q))}</p>
+      </div>
+      <div class="help-item help-solution">
+        <strong>🧭 Cách giải</strong>
+        <p>${escapeHtml(solutionFor(q))}</p>
+      </div>
+      <div class="help-item help-lesson">
+        <strong>📖 Bài học liên quan</strong>
+        ${lessons.length ? `<ul>${lessons.map(l => `<li>${escapeHtml(l.title)}</li>`).join('')}</ul>` : '<p>Dạng bài luyện tập tổng hợp.</p>'}
+        ${weekInfo ? `<p>Kiến thức này có ở <strong>Tuần ${week}</strong>: ${escapeHtml(weekInfo.topic)}.</p>` : ''}
+        <button type="button" class="mini-btn" data-action="open-lesson" data-index="${q._idx || 0}">📖 Mở bài học</button>
+      </div>`;
+  }
+  function toggleHelp(index){
+    const body = $('helpBody-' + index);
+    const btn = $('helpToggle-' + index);
+    if(!body) return;
+    const hidden = body.classList.toggle('hidden');
+    if(btn) btn.setAttribute('aria-expanded', String(!hidden));
+    if(!hidden && !String(body.innerHTML || '').trim()){
+      const q = state.lastQuestions[index];
+      if(q) body.innerHTML = helpHtmlFor(q);
+    }
+  }
+
   // ---------- Render ----------
   function renderWorksheet(){
     const {grade, subject, mode, week} = state;
@@ -2097,6 +2182,7 @@
       li.className = 'question-item';
       li.dataset.index = String(i);
       const manual = isManualQuestion(q);
+      q._idx = i;
       li.innerHTML = `
         <p class="q-text">${escapeHtml(q.text)}</p>
         <span class="q-tag">${escapeHtml(q.tag || '')}</span>
@@ -2112,6 +2198,10 @@
           <button type="button" class="mark-wrong" data-action="wrong" data-index="${i}">Chưa đúng</button>
         </div>
         <div class="q-answer"><span class="ans-label">Đáp án / gợi ý:</span> ${escapeHtml(q.answer || '—')}</div>
+        <div class="q-help">
+          <button type="button" class="q-help-toggle" id="helpToggle-${i}" data-action="help" data-index="${i}" aria-expanded="false" aria-controls="helpBody-${i}">🆘 Không giải được? Xem hướng dẫn</button>
+          <div class="q-help-body hidden" id="helpBody-${i}"></div>
+        </div>
       `;
       list.appendChild(li);
     });
@@ -2303,6 +2393,11 @@
       if(action === 'correct') applyManualMark(idx, true);
       else if(action === 'wrong') applyManualMark(idx, false);
       else if(action === 'submit-one') submitOne(idx);
+      else if(action === 'help') toggleHelp(idx);
+      else if(action === 'open-lesson'){
+        const q = state.lastQuestions[idx];
+        openLessonFor(q && q._subject ? q._subject : state.subject, q && q._grade ? q._grade : state.grade, q ? q._genKey : '');
+      }
     });
 
     // Enter in answer input submits that question

@@ -2128,3 +2128,36 @@ body { font-size: 16px; }
   .pet3d-eye,
   .pet3d-shadow { animation: none !important; }
 }
+
+/* ===== 16. Trợ giúp giải bài ===== */
+.q-help { margin-top: 8px; }
+.q-help-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #8a5a00;
+  background: #fff6dd;
+  border: 1px dashed #e8cf92;
+  border-radius: 999px;
+  transition: background var(--transition);
+}
+.q-help-toggle:hover { background: #ffefc4; }
+.q-help-toggle[aria-expanded="true"] { background: #ffe9b5; border-style: solid; }
+.q-help-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fffdf5;
+  border: 1px solid #f0e3c4;
+  border-radius: 12px;
+}
+.help-item strong { display: block; margin-bottom: 2px; font-size: 13px; letter-spacing: 0.03em; text-transform: uppercase; color: #8a5a00; }
+.help-item p { margin: 0; font-size: 14px; line-height: 1.6; color: #4b5a72; }
+.help-item ul { margin: 4px 0; padding-left: 18px; font-size: 14px; line-height: 1.6; color: #4b5a72; }
+.help-item .mini-btn { margin-top: 6px; }
+.help-hint { padding-bottom: 6px; border-bottom: 1px dashed #f0e3c4; }
