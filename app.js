@@ -3145,9 +3145,9 @@
     for(let i=0;i<PETS.length;i++){ if(PETS[i].id === id) return PETS[i]; }
     return PETS[0];
   }
-  // Tiến hoá: mỗi lần cho ăn +10 điểm, đủ 100 điểm lên 1 bậc, tối đa 10 bậc.
+  // Tiến hoá: mỗi lần cho ăn +10 điểm, cứ 50 điểm lên 1 bậc, tối đa 10 bậc.
   const PET_FEED_POINTS = 10;
-  const PET_STAGE_POINTS = 100;
+  const PET_STAGE_POINTS = 50;
   const PET_MAX_STAGE = 10;
   const PET_STAGE_NAMES = ['Thú con', 'Thú nhỏ', 'Thú lanh lợi', 'Thú mạnh mẽ', 'Thú dũng cảm', 'Thú tinh anh', 'Thú huyền thoại', 'Thú cổ đại', 'Thú thượng cổ', 'Hung thú thượng cổ'];
   function petStage(pet){
