@@ -2115,16 +2115,31 @@
     }
     return 'Đọc kỹ đề, gạch chân số liệu và câu hỏi. Bé thử làm từng bước ra nháp rồi kiểm tra lại.';
   }
-  function solutionFor(q){
-    const ans = String(q.answer || '').trim();
-    const m = String(q.text || '').match(/(\d[\d\s.,]*)\s*([+\-×x*:])\s*(\d[\d\s.,]*)\s*=?\s*\?/);
-    if(m && /^\d[\d.,]*$/.test(ans)){
-      const x = m[1].trim(), y = m[3].trim(), op = m[2];
-      const opName = op === '+' ? 'cộng' : op === '-' ? 'trừ' : op === ':' ? 'chia' : 'nhân';
-      const check = op === '+' ? 'trừ' : op === '-' ? 'cộng' : op === ':' ? 'nhân' : 'chia';
-      return `Đặt tính thẳng cột rồi ${opName} từ phải sang trái: ${x} ${op} ${y} = ${ans}. Thử lại bằng phép ${check} để chắc kết quả đúng.`;
+  function solutionStepsFor(q){
+    const subject = q._subject || state.subject;
+    const text = String(q.text || '');
+    const lines = [];
+    const m = text.match(/(\d[\d\s.,]*)\s*([+\-×x*:])\s*(\d[\d\s.,]*)\s*=?\s*\?/);
+    if(m){
+      const op = m[2];
+      if(op === '+' || op === '-') lines.push(`Đặt tính thẳng cột (hàng đơn vị dưới hàng đơn vị, hàng chục dưới hàng chục…), rồi ${op === '+' ? 'cộng' : 'trừ'} từ phải sang trái; nhớ thêm 1 sang hàng bên trái khi cần.`);
+      else if(op === ':') lines.push('Chia từ trái sang phải; mỗi bước gồm chia – nhân – trừ – hạ chữ số tiếp theo.');
+      else lines.push('Đặt tính rồi nhân từ phải sang trái; tích riêng thứ hai lùi sang trái một cột rồi cộng các tích riêng.');
+      lines.push(`Kiểm tra lại bằng phép ${op === '+' ? 'trừ' : op === '-' ? 'cộng' : op === ':' ? 'nhân' : 'chia'}.`);
     }
-    return ans;
+    if(subject === 'tieng-anh'){
+      const keys = (EN_GUIDES.map || {})[q._genKey] || [];
+      const guide = keys.length ? EN_GUIDES.guides[keys[0]] : null;
+      if(guide && guide.steps) lines.push(...guide.steps.slice(0, 2));
+    } else {
+      const lesson = lessonForTag(subject, q._genKey || '');
+      if(lesson && lesson.rules){
+        lines.push(...lesson.rules.slice(0, 2));
+      }
+    }
+    if(!lines.length) lines.push('Đọc đề 2 lần, gạch chân số liệu và câu hỏi, rồi làm từng bước ra nháp.');
+    lines.push('Bé tự làm hết các bước rồi bấm "Nộp" để xem kết quả có đúng không nhé.');
+    return lines;
   }
   function helpHtmlFor(q){
     const subject = q._subject || state.subject;
@@ -2139,7 +2154,7 @@
       </div>
       <div class="help-item help-solution">
         <strong>🧭 Cách giải</strong>
-        <p>${escapeHtml(solutionFor(q))}</p>
+        <ol>${solutionStepsFor(q).map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
       </div>
       <div class="help-item help-lesson">
         <strong>📖 Bài học liên quan</strong>
