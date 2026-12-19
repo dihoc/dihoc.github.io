@@ -2428,3 +2428,69 @@ body { font-size: 16px; }
 .pet3d.stage-1 .pet3d-cheek { opacity: 1; }
 .pet3d.stage-1 .pet3d-eye { width: 1.15em; height: 1.35em; }
 .build-tag { color: #a5afbd; white-space: nowrap; }
+
+/* ===== 20. Biến hình hung dữ theo cấp ===== */
+.pet3d-brow,
+.pet3d-jaw,
+.pet3d-mane { display: none; }
+
+/* Bờm gai sau đầu */
+.pet3d-mane { position: absolute; left: 50%; top: -0.6em; width: 11.4em; height: 9.6em; margin-left: -5.7em; z-index: 0; }
+.pet3d-mane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fur2);
+  clip-path: polygon(50.0% 0.0%, 58.8% 17.2%, 75.0% 6.7%, 74.0% 26.0%, 93.3% 25.0%, 82.8% 41.2%, 100.0% 50.0%, 82.8% 58.8%, 93.3% 75.0%, 74.0% 74.0%, 75.0% 93.3%, 58.8% 82.8%, 50.0% 100.0%, 41.2% 82.8%, 25.0% 93.3%, 26.0% 74.0%, 6.7% 75.0%, 17.2% 58.8%, 0.0% 50.0%, 17.2% 41.2%, 6.7% 25.0%, 26.0% 26.0%, 25.0% 6.7%, 41.2% 17.2%);
+}
+.pet3d.stage-7 .pet3d-mane { display: block; opacity: 0.75; transform: scale(0.94); }
+.pet3d.stage-10 .pet3d-mane { opacity: 1; transform: scale(1.02); }
+.pet3d.stage-10 .pet3d-mane::before { background: #8a1f1f; }
+
+/* Lông mày cau */
+.pet3d-brow { position: absolute; top: 2.55em; width: 1.5em; height: 0.32em; background: var(--accent); border-radius: 999px; z-index: 3; }
+.pet3d-brow-l { left: 1.5em; transform: rotate(14deg); }
+.pet3d-brow-r { right: 1.5em; transform: rotate(-14deg); }
+.pet3d.stage-3 .pet3d-brow { display: block; }
+.pet3d.stage-5 .pet3d-brow-l { transform: rotate(24deg) translateY(0.1em); }
+.pet3d.stage-5 .pet3d-brow-r { transform: rotate(-24deg) translateY(0.1em); }
+.pet3d.stage-8 .pet3d-brow-l { transform: rotate(32deg); }
+.pet3d.stage-8 .pet3d-brow-r { transform: rotate(-32deg); }
+
+/* Mắt sắc lạnh từ cấp 8 */
+.pet3d.stage-8:not(.pet-hungry) .pet3d-eye { animation: none; height: 1.05em; }
+.pet3d.stage-8:not(.pet-hungry) .pet3d-eye-l { transform: rotate(-10deg); }
+.pet3d.stage-8:not(.pet-hungry) .pet3d-eye-r { transform: rotate(10deg); }
+
+/* Nanh từ cấp 8, hàm mở từ cấp 10 */
+.pet3d.stage-8 .pet3d-fang { display: block; position: absolute; top: 5em; width: 0.45em; height: 0.8em; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pet3d.stage-10 .pet3d-fang { display: none; }
+.pet3d-jaw { position: absolute; top: 4.75em; left: 50%; width: 2.6em; height: 1.3em; margin-left: -1.3em; background: #7a2f2a; border-radius: 0 0 50% 50%; overflow: hidden; z-index: 2; }
+.pet3d-jaw span { position: absolute; top: 0; width: 0.5em; height: 0.6em; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pet3d-jaw span:nth-child(1) { left: 0.35em; }
+.pet3d-jaw span:nth-child(2) { left: 1.05em; }
+.pet3d-jaw span:nth-child(3) { right: 0.35em; }
+.pet3d-jaw::after { content: ""; position: absolute; left: 50%; bottom: 0.15em; width: 1.4em; height: 0.6em; margin-left: -0.7em; background: #e8667a; border-radius: 50%; }
+.pet3d.stage-10 .pet3d-jaw { display: block; animation: pet3d-growl 2.4s ease-in-out infinite; }
+.pet3d.stage-10 .pet3d-mouth { display: none; }
+@keyframes pet3d-growl {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.28); }
+}
+
+/* Vuốt từ cấp 5 */
+.pet3d.stage-5 .pet3d-paw::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1.5em;
+  height: 0.5em;
+  margin-left: -0.75em;
+  background: repeating-linear-gradient(90deg, #fff 0 0.18em, transparent 0.18em 0.4em);
+}
+.pet3d.stage-10 .pet3d-paw::after { height: 0.65em; background: repeating-linear-gradient(90deg, #ffecec 0 0.2em, transparent 0.2em 0.42em); }
+
+/* Miệng gầm và kích thước tối đa */
+.pet3d.stage-8 .pet3d-mouth { width: 2em; margin-left: -1em; border-bottom-width: 0.28em; }
+.pet3d.stage-10 { transform: scale(1.22); }

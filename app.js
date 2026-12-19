@@ -3251,6 +3251,7 @@
         <div class="pet3d-torso"><span class="pet3d-belly"></span><span class="pet3d-shell"></span></div>
         <div class="pet3d-paw pet3d-paw-l"></div>
         <div class="pet3d-paw pet3d-paw-r"></div>
+        <div class="pet3d-mane" aria-hidden="true"></div>
         <div class="pet3d-head">
           <div class="pet3d-ear pet3d-ear-l"></div>
           <div class="pet3d-ear pet3d-ear-r"></div>
@@ -3262,12 +3263,15 @@
           <div class="pet3d-face">
             <div class="pet3d-eye pet3d-eye-l"><i></i></div>
             <div class="pet3d-eye pet3d-eye-r"><i></i></div>
+            <div class="pet3d-brow pet3d-brow-l" aria-hidden="true"></div>
+            <div class="pet3d-brow pet3d-brow-r" aria-hidden="true"></div>
             <span class="pet3d-fang pet3d-fang-l" aria-hidden="true"></span>
             <span class="pet3d-fang pet3d-fang-r" aria-hidden="true"></span>
             <div class="pet3d-cheek pet3d-cheek-l"></div>
             <div class="pet3d-cheek pet3d-cheek-r"></div>
             <div class="pet3d-nose"></div>
             <div class="pet3d-mouth"></div>
+            <div class="pet3d-jaw" aria-hidden="true"><span></span><span></span><span></span></div>
           </div>
         </div>
       </div>
