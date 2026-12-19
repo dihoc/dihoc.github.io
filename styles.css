@@ -2351,3 +2351,14 @@ body { font-size: 16px; }
   75% { transform: translateY(0.2em) translateX(-0.15em) rotateY(-6deg); }
 }
 .pet-sick-note { margin: 0; padding: 4px 12px; font-size: 13px; font-weight: 800; color: #a03d2c; background: #fdeeea; border: 1px solid #f5cfc6; border-radius: 999px; }
+
+/* ===== 19. Câu cần ôn lại ===== */
+.review-panel { display: none; margin-top: 14px; padding: 12px 14px; background: #fff7f4; border: 1px solid #f5d9cf; border-radius: 14px; }
+.review-panel.show { display: block; }
+.review-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.review-head h4 { margin: 0; font-size: 15px; color: #8a3b26; }
+.review-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.review-item { padding: 8px 10px; background: #fff; border: 1px solid #f3e2da; border-radius: 10px; }
+.review-q { margin: 0 0 3px; font-size: 14px; font-weight: 800; color: #33445e; white-space: pre-line; }
+.review-user { margin: 0; font-size: 13.5px; color: #b0503a; }
+.review-answer { margin: 2px 0 6px; font-size: 13.5px; color: #4b5a72; white-space: pre-line; }

@@ -1985,6 +1985,9 @@
       adviceList.appendChild(li);
     }
 
+    // danh sách câu sai để dò lại và làm lại
+    renderReviewList();
+
     // scroll to result only for full grading action
     if(!quiet) panel.scrollIntoView({behavior:'smooth', block:'nearest'});
   }
@@ -2048,6 +2051,60 @@
     }
   }
 
+  // ---------- Lọc câu sai để dò lại và làm lại ----------
+  function reviewItems(){
+    return (state.lastQuestions || []).map((q, i) => ({q: q, i: i})).filter(x => x.q._result === 'wrong');
+  }
+  function renderReviewList(){
+    const panel = $('reviewPanel');
+    if(!panel) return;
+    const wrong = reviewItems();
+    if(!wrong.length){
+      panel.innerHTML = '';
+      panel.classList.remove('show');
+      return;
+    }
+    panel.classList.add('show');
+    panel.innerHTML = `<div class="review-head">
+        <h4>🔁 Câu cần ôn lại <span class="section-count">${wrong.length} câu sai</span></h4>
+        <button type="button" class="mini-btn" data-action="retry-all">Làm lại tất cả câu sai</button>
+      </div>
+      <ol class="review-list">${wrong.map(x => `<li class="review-item">
+          <p class="review-q">${escapeHtml(x.q.text)}</p>
+          <p class="review-user"><strong>Bé trả lời:</strong> ${escapeHtml(x.q._user || '—')}</p>
+          <p class="review-answer"><strong>Đáp án / cách giải:</strong> ${escapeHtml(x.q.answer || '')}</p>
+          <button type="button" class="mini-btn" data-action="retry-one" data-index="${x.i}">Làm lại câu này</button>
+        </li>`).join('')}</ol>`;
+  }
+  function retryQuestion(index, silent){
+    const q = state.lastQuestions[index];
+    if(!q) return;
+    q._result = null;
+    q._user = '';
+    const input = $('ans-' + index);
+    const statusEl = $('status-' + index);
+    const manualEl = $('manual-' + index);
+    const item = input ? input.closest('.question-item') : null;
+    if(input){ input.value = ''; input.classList.remove('correct', 'wrong', 'manual'); }
+    if(statusEl){ statusEl.className = 'q-status'; statusEl.textContent = ''; }
+    if(manualEl) manualEl.classList.remove('show');
+    if(item) item.classList.remove('is-correct', 'is-wrong', 'is-manual', 'reveal-answer');
+    if(!silent){
+      recomputeFromState(true);
+      if(input && input.scrollIntoView) input.scrollIntoView({behavior: 'smooth', block: 'center'});
+      if(input && input.focus) input.focus();
+    }
+  }
+  function retryWrong(){
+    const wrong = reviewItems();
+    if(!wrong.length) return;
+    wrong.forEach(x => retryQuestion(x.i, true));
+    recomputeFromState(true);
+    const first = $('ans-' + wrong[0].i);
+    if(first && first.scrollIntoView) first.scrollIntoView({behavior: 'smooth', block: 'center'});
+    if(first && first.focus) first.focus();
+  }
+
   function resetResultPanel(){
     const panel = $('resultPanel');
     panel.classList.remove('show');
@@ -2060,6 +2117,8 @@
     $('resultLine').textContent = 'Chưa chấm điểm.';
     $('adviceText').textContent = 'Sau khi chấm điểm, hệ thống sẽ gợi ý nội dung con cần ôn lại.';
     $('adviceList').innerHTML = '';
+    const review = $('reviewPanel');
+    if(review){ review.innerHTML = ''; review.classList.remove('show'); }
     $('scoreRing').style.background = 'conic-gradient(var(--teal) 0deg, #e6ece9 0deg)';
     const note = $('shareNote'); if(note) note.textContent = 'Trên điện thoại có Zalo, bấm "Chia sẻ..." để gửi nhanh. Nếu không được, bấm "Sao chép kết quả" rồi dán vào Zalo.';
   }
@@ -2326,6 +2385,14 @@
     $('showAnswers').addEventListener('change', applyAnswerVisibility);
     $('gradeBtn').addEventListener('click', gradeWorksheet);
     $('resetAnswersBtn').addEventListener('click', resetAnswers);
+    const resultPanelEl = $('resultPanel');
+    if(resultPanelEl) resultPanelEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if(!btn) return;
+      const act = btn.getAttribute('data-action');
+      if(act === 'retry-all') retryWrong();
+      else if(act === 'retry-one') retryQuestion(parseInt(btn.getAttribute('data-index'), 10));
+    });
     const shareBtn = $('shareResultBtn'); if(shareBtn) shareBtn.addEventListener('click', shareResult);
     const copyBtn = $('copyResultBtn'); if(copyBtn) copyBtn.addEventListener('click', () => copyResult(false));
 
