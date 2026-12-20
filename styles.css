@@ -2494,3 +2494,172 @@ body { font-size: 16px; }
 /* Miệng gầm và kích thước tối đa */
 .pet3d.stage-8 .pet3d-mouth { width: 2em; margin-left: -1em; border-bottom-width: 0.28em; }
 .pet3d.stage-10 { transform: scale(1.22); }
+
+/* ===== 21. Thú cưng Rồng lửa ===== */
+.pet3d-dragon { --fur: #ef5a3c; --fur2: #c2341f; --belly: #ffe3a1; --inner: #ffb347; --accent: #5a140c; }
+.pet3d.pet3d-dragon { --aura: rgba(255, 170, 80, 0.55); }
+
+/* Thân: vảy ánh vàng, bụng có đốt */
+.pet3d.pet3d-dragon .pet3d-torso {
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.5), transparent 42%),
+    radial-gradient(circle at 72% 82%, var(--fur2), transparent 62%),
+    radial-gradient(circle at 22% 54%, rgba(255, 206, 120, 0.42) 0 0.2em, transparent 0.24em),
+    radial-gradient(circle at 46% 50%, rgba(255, 206, 120, 0.42) 0 0.2em, transparent 0.24em),
+    radial-gradient(circle at 70% 56%, rgba(255, 206, 120, 0.42) 0 0.2em, transparent 0.24em),
+    radial-gradient(circle at 32% 70%, rgba(255, 206, 120, 0.42) 0 0.2em, transparent 0.24em),
+    radial-gradient(circle at 60% 72%, rgba(255, 206, 120, 0.42) 0 0.2em, transparent 0.24em),
+    linear-gradient(180deg, var(--fur), var(--fur2));
+}
+.pet3d.pet3d-dragon .pet3d-belly {
+  background: repeating-linear-gradient(180deg, #fff0bf 0 0.52em, #e0ab4d 0.52em 0.68em);
+  border-radius: 48% 48% 44% 44%;
+  box-shadow: inset 0 0 0.7em rgba(120, 70, 10, 0.35);
+}
+.pet3d.pet3d-dragon .pet3d-head {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.55), transparent 38%),
+    radial-gradient(circle at 72% 84%, var(--fur2), transparent 62%),
+    radial-gradient(circle at 26% 26%, rgba(255, 206, 120, 0.35) 0 0.18em, transparent 0.22em),
+    radial-gradient(circle at 74% 26%, rgba(255, 206, 120, 0.35) 0 0.18em, transparent 0.22em),
+    linear-gradient(180deg, var(--fur), var(--fur2));
+}
+
+/* Không có tai thú; thay bằng sừng cong và bờm gai */
+.pet3d.pet3d-dragon .pet3d-ear { display: none; }
+.pet3d.pet3d-dragon .pet3d-brow { top: 2.1em; }
+.pet3d.pet3d-dragon .pet3d-crest { display: none; }
+.pet3d.pet3d-dragon .pet3d-horn { display: block; position: absolute; top: -2.2em; left: 50%; width: 7.6em; height: 3.2em; margin-left: -3.8em; z-index: 1; pointer-events: none; }
+.pet3d.pet3d-dragon .pet3d-horn::before,
+.pet3d.pet3d-dragon .pet3d-horn::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 1.5em;
+  height: 3.1em;
+  background: linear-gradient(180deg, #fff4c9 0%, #ffd166 42%, #b86710 100%);
+  border-radius: 70% 70% 25% 25% / 92% 92% 8% 8%;
+  clip-path: polygon(50% 0, 100% 76%, 82% 100%, 18% 100%, 0 76%);
+  box-shadow: inset -0.25em -0.2em 0.3em rgba(110, 55, 0, 0.35);
+  transform-origin: 50% 100%;
+}
+.pet3d.pet3d-dragon .pet3d-horn::before { left: 0.8em; transform: rotate(-34deg); }
+.pet3d.pet3d-dragon .pet3d-horn::after { right: 0.8em; transform: rotate(34deg); }
+.pet3d.pet3d-dragon.stage-4 .pet3d-horn::before { height: 3.7em; transform: rotate(-40deg); }
+.pet3d.pet3d-dragon.stage-4 .pet3d-horn::after { height: 3.7em; transform: rotate(40deg); }
+.pet3d.pet3d-dragon.stage-9 .pet3d-horn::before,
+.pet3d.pet3d-dragon.stage-9 .pet3d-horn::after { background: linear-gradient(180deg, #f6ecff 0%, #c59cff 42%, #5d34a8 100%); }
+.pet3d.pet3d-dragon.stage-10 .pet3d-horn::before { height: 4.3em; transform: rotate(-46deg); }
+.pet3d.pet3d-dragon.stage-10 .pet3d-horn::after { height: 4.3em; transform: rotate(46deg); }
+.pet3d.pet3d-dragon.stage-10 .pet3d-horn::before,
+.pet3d.pet3d-dragon.stage-10 .pet3d-horn::after { background: linear-gradient(180deg, #ffe0d2 0%, #ff6a4d 45%, #7a0f0f 100%); }
+
+.pet3d.pet3d-dragon .pet3d-mane { display: block; opacity: 1; transform: none; left: 50%; top: -0.35em; width: 5.4em; height: 2.2em; margin-left: -2.7em; z-index: 1; }
+.pet3d.pet3d-dragon .pet3d-mane::before {
+  background: linear-gradient(180deg, #ffe27a 0%, #ff9a3d 55%, #d1371f 100%);
+  clip-path: polygon(0 100%, 5% 48%, 16% 100%, 27% 20%, 41% 100%, 50% 0, 59% 100%, 73% 20%, 84% 100%, 95% 48%, 100% 100%);
+}
+.pet3d.pet3d-dragon.stage-10 .pet3d-mane::before { background: linear-gradient(180deg, #fff0a8 0%, #ff7a3d 50%, #8a1414 100%); }
+
+/* Cánh rồng da có màng, vỗ nhẹ từ cấp 0 */
+.pet3d.pet3d-dragon .pet3d-wings { display: block; position: absolute; left: 50%; bottom: 3.2em; width: 13em; height: 5.4em; margin-left: -6.5em; z-index: 0; }
+.pet3d.pet3d-dragon .pet3d-wings::before,
+.pet3d.pet3d-dragon .pet3d-wings::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 5.4em;
+  height: 5.2em;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(160deg, #ffd670 0%, #ff8a3d 50%, #d9422a 100%);
+}
+.pet3d.pet3d-dragon .pet3d-wings::before { left: 0.2em; clip-path: polygon(100% 100%, 88% 28%, 66% 52%, 50% 0, 28% 44%, 4% 14%, 16% 100%); transform-origin: 100% 100%; animation: pet3d-dragon-flap-l 2.6s ease-in-out infinite; }
+.pet3d.pet3d-dragon .pet3d-wings::after { right: 0.2em; clip-path: polygon(0 100%, 12% 28%, 34% 52%, 50% 0, 72% 44%, 96% 14%, 84% 100%); transform-origin: 0 100%; animation: pet3d-dragon-flap-r 2.6s ease-in-out infinite; }
+@keyframes pet3d-dragon-flap-l {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(-36deg); }
+}
+@keyframes pet3d-dragon-flap-r {
+  0%, 100% { transform: rotate(12deg); }
+  50% { transform: rotate(36deg); }
+}
+
+/* Mắt vàng mắt rồng với đồng tử dọc */
+.pet3d.pet3d-dragon .pet3d-eye {
+  top: 2.45em;
+  background: radial-gradient(circle at 50% 50%, #ffe98a 0 52%, #f09a1f 100%);
+  box-shadow: 0 0 0 0.14em rgba(90, 20, 10, 0.55), 0 0 0.7em rgba(255, 170, 60, 0.65);
+  overflow: hidden;
+}
+.pet3d.pet3d-dragon .pet3d-eye-l { left: 1.35em; }
+.pet3d.pet3d-dragon .pet3d-eye-r { right: 1.35em; }
+.pet3d.pet3d-dragon .pet3d-eye i { top: 0.16em; left: 50%; width: 0.4em; height: 1em; margin-left: -0.2em; background: #2a1206; border-radius: 50%; box-shadow: none; }
+.pet3d.pet3d-dragon.pet-hungry .pet3d-eye { top: 3.2em; }
+.pet3d.pet3d-dragon.pet-hungry .pet3d-eye i { height: 0.5em; top: 0.08em; }
+
+/* Mõm rồng to có lỗ mũi, miệng rộng và nanh nhỏ */
+.pet3d.pet3d-dragon .pet3d-nose {
+  top: 3.7em;
+  width: 3.8em;
+  height: 2.1em;
+  margin-left: -1.9em;
+  border-radius: 50% 50% 46% 46%;
+  background:
+    radial-gradient(circle at 31% 34%, #4a120c 0 0.16em, rgba(74, 18, 12, 0) 0.19em),
+    radial-gradient(circle at 69% 34%, #4a120c 0 0.16em, rgba(74, 18, 12, 0) 0.19em),
+    radial-gradient(circle at 40% 16%, rgba(255, 255, 255, 0.4), transparent 45%),
+    linear-gradient(180deg, var(--fur), var(--fur2));
+  box-shadow: inset 0 -0.35em 0.5em rgba(90, 20, 10, 0.35);
+}
+.pet3d.pet3d-dragon .pet3d-mouth { top: 5.66em; width: 2.9em; height: 0.8em; margin-left: -1.45em; border-bottom-width: 0.24em; }
+.pet3d.pet3d-dragon .pet3d-cheek { top: 4.85em; background: rgba(255, 170, 80, 0.4); }
+.pet3d.pet3d-dragon .pet3d-fang { display: block; position: absolute; top: 5.6em; width: 0.42em; height: 0.72em; background: #fff8e6; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pet3d.pet3d-dragon .pet3d-fang-l { left: calc(50% - 1.08em); }
+.pet3d.pet3d-dragon .pet3d-fang-r { left: calc(50% + 0.66em); }
+.pet3d.pet3d-dragon.stage-10 .pet3d-fang { display: none; }
+.pet3d.pet3d-dragon.stage-10 .pet3d-jaw { top: 5.4em; width: 3.2em; height: 1.45em; margin-left: -1.6em; }
+.pet3d.pet3d-dragon.stage-10 .pet3d-mouth { display: none; }
+
+/* Đuôi dài có chóp hình mũi lao, chân có vuốt vàng */
+.pet3d.pet3d-dragon .pet3d-tail { right: 0.1em; bottom: 2.5em; width: 4.3em; height: 1.5em; background: linear-gradient(90deg, var(--fur2), var(--fur)); border-radius: 1em 0.5em 0.5em 1em; box-shadow: inset 0 -0.25em 0.4em rgba(0, 0, 0, 0.15); }
+.pet3d.pet3d-dragon .pet3d-tail::after {
+  content: "";
+  position: absolute;
+  right: -1.05em;
+  top: 50%;
+  width: 1.9em;
+  height: 1.9em;
+  margin-top: -0.95em;
+  background: linear-gradient(160deg, #ffe27a, #ff9a3d 55%, #d1371f);
+  clip-path: polygon(0 50%, 36% 4%, 100% 14%, 80% 50%, 100% 86%, 36% 96%);
+}
+.pet3d.pet3d-dragon .pet3d-paw { background: linear-gradient(180deg, var(--fur), var(--fur2)); }
+.pet3d.pet3d-dragon .pet3d-paw::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1.6em;
+  height: 0.55em;
+  margin-left: -0.8em;
+  background: repeating-linear-gradient(90deg, #fff3c4 0 0.2em, transparent 0.2em 0.42em);
+}
+
+/* Khi vui: phun đốm lửa nhỏ từ lỗ mũi */
+.pet3d.pet3d-dragon.pet-fed .pet3d-nose::after {
+  content: "";
+  position: absolute;
+  right: -0.55em;
+  top: 0.45em;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6c2 0 30%, #ff9a3d 60%, rgba(255, 120, 40, 0) 72%);
+  animation: pet3d-dragon-ember 2.4s ease-out infinite;
+}
+@keyframes pet3d-dragon-ember {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  40% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(1.1em, -1.5em) scale(1.25); }
+}

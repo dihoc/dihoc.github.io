@@ -3217,7 +3217,8 @@
     {id:'tiger', emoji:'🐯', name:'Hổ con', food:'🍖', sound:'Gừ gừ!'},
     {id:'hamster', emoji:'🐹', name:'Hamster', food:'🌰', sound:'Chít chít!'},
     {id:'penguin', emoji:'🐧', name:'Cánh cụt', food:'🐠', sound:'Cạc cạc!'},
-    {id:'turtle', emoji:'🐢', name:'Rùa con', food:'🥬', sound:'Bụp… bụp…'}
+    {id:'turtle', emoji:'🐢', name:'Rùa con', food:'🥬', sound:'Bụp… bụp…'},
+    {id:'dragon', emoji:'🐉', name:'Rồng lửa', food:'🥩', sound:'Grào grào!'}
   ];
   function petById(id){
     for(let i=0;i<PETS.length;i++){ if(PETS[i].id === id) return PETS[i]; }
