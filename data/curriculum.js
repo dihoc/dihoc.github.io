@@ -7,7 +7,6 @@ const APP_DATA = {
     "curriculum": "Chương trình GDPT 2026 (Chương trình GDPT 2018 sửa đổi, bổ sung theo Thông tư 101/2026/TT-BGDĐT)",
     "legalBasis": "Thông tư 101/2026/TT-BGDĐT sửa đổi, bổ sung Chương trình GDPT ban hành kèm theo Thông tư 32/2018/TT-BGDĐT",
     "schoolYear": "Năm học 2026–2027",
-    "author": "Giáo sư Dương Văn Sinh",
     "grades": [
       "1",
       "2",

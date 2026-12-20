@@ -2,8 +2,6 @@
 
 Ứng dụng web tĩnh hỗ trợ học tập cho học sinh tiểu học (lớp 1–5), bám sát Chương trình GDPT 2026 (Chương trình GDPT 2018 được sửa đổi, bổ sung theo Thông tư 101/2026/TT-BGDĐT).
 
-**Tác giả: Giáo sư Dương Văn Sinh**
-
 ## Tính năng
 
 - **3 môn học:** Toán, Tiếng Việt, Tiếng Anh – đủ 35 tuần học cho cả 5 khối lớp.
@@ -43,7 +41,3 @@ ung-dung-bai-tap-tieu-hoc/
 - Dạy học 2 buổi/ngày, tối đa 7 tiết/ngày, mỗi tiết 35 phút.
 - Số tiết/năm: Tiếng Việt 420/350/245/245/245; Toán 105/175/175/175/175 (lớp 1–5).
 - Ứng dụng tạo đề ngẫu nhiên để luyện tập, không thay thế sách giáo khoa.
-
-## Tác giả
-
-Giáo sư Dương Văn Sinh – biên soạn nội dung bài học, hệ thống bài tập và ứng dụng học tập tiểu học.
