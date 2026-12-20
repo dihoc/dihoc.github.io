@@ -2450,7 +2450,7 @@
 
     // thú cưng học tập
     const petFace = $('petFace');
-    if(petFace) petFace.addEventListener('click', openPetPanel);
+    if(petFace) petFace.addEventListener('click', () => { openPetPanel(); reactPet('love'); });
     const petClose = $('petClose');
     if(petClose) petClose.addEventListener('click', closePetPanel);
     const petModal = $('petModal');
@@ -2460,8 +2460,19 @@
       const opt = e.target.closest('[data-pet]');
       if(opt){ choosePet(opt.getAttribute('data-pet')); return; }
       const feed = e.target.closest('#feedPetBtn');
-      if(feed) feedPet();
+      if(feed){ feedPet(); return; }
+      if(e.target.closest('#petBig')){ reactPet(); return; }
     });
+    if(petBody){
+      const onPetMove = (e) => {
+        if(e.target && e.target.closest && e.target.closest('#petBig')) tiltPetTo(e);
+        else resetPetTilt();
+      };
+      petBody.addEventListener('pointermove', onPetMove);
+      petBody.addEventListener('pointerdown', onPetMove);
+      petBody.addEventListener('pointerleave', resetPetTilt);
+      petBody.addEventListener('pointercancel', resetPetTilt);
+    }
 
     // vocab
     const speakAllBtn = $('speakAllBtn'); if(speakAllBtn) speakAllBtn.addEventListener('click', speakAllWords);
@@ -3236,6 +3247,47 @@
     const i = Math.max(0, Math.min(PET_LEVEL_NAMES.length - 1, Number(level) || 0));
     return PET_LEVEL_NAMES[i];
   }
+  // Mỗi cấp là một dạng thú khác nhau: tên riêng + bảng màu riêng.
+  const PET_FORMS = {
+    cat: ['Mèo con','Mèo mướp','Mèo tam thể','Mèo rừng','Linh miêu','Báo đốm','Hổ vàng','Hổ trắng','Hổ kiếm răng','Hổ lửa','Hổ thần hỏa'],
+    dog: ['Cún con','Chó cỏ','Chó corgi','Chó sói con','Sói xám','Sói bạc','Sói tuyết','Sói bóng đêm','Sói lửa','Sói sấm sét','Sói thần ánh trăng'],
+    rabbit: ['Thỏ bông','Thỏ nâu','Thỏ trắng','Thỏ xám','Thỏ rừng','Thỏ sừng bạc','Thỏ ngọc','Thỏ ánh trăng','Nguyệt thố','Ngọc thố thần','Thỏ thần hoàng kim'],
+    panda: ['Gấu trúc','Gấu trúc tre','Gấu trúc vàng','Gấu trúc bạc','Gấu trúc tuyết','Gấu ngựa','Gấu trăng bạc','Gấu trúc tinh anh','Gấu trúc chiến binh','Gấu trúc thần','Gấu trúc hộ pháp'],
+    fox: ['Cáo nhỏ','Cáo đỏ','Cáo tuyết','Cáo bạc','Cáo lửa','Cáo ba đuôi','Cáo ngũ vĩ','Cửu vĩ hồ','Thiên hồ','Hồ vương','Hồ ly thần thoại'],
+    frog: ['Ếch xanh','Ếch lá','Ếch vàng','Ếch mắt đỏ','Cóc rừng','Cóc đá','Ếch ngọc','Ếch tiên','Ếch rồng','Ếch thủy thần','Ếch long vương'],
+    koala: ['Koala','Koala bạc','Koala xám','Koala ngủ ngày','Koala mộng mơ','Koala trăng bạc','Koala tinh tú','Koala ngân hà','Koala thần rừng','Koala ánh trăng','Koala thượng cổ'],
+    unicorn: ['Kỳ lân','Kỳ lân trắng','Kỳ lân hồng','Kỳ lân bạc','Kỳ lân vàng','Kỳ lân cầu vồng','Kỳ lân tinh tú','Kỳ lân trăng','Thiên mã','Kỳ lân thần','Kỳ lân vũ trụ'],
+    tiger: ['Hổ con','Hổ vàng','Hổ trắng','Hổ đen','Hổ lửa','Hổ băng','Hổ sấm sét','Hổ cuồng phong','Bạch hổ thần','Kim giáp hổ','Thú vương hổ thần'],
+    hamster: ['Hamster','Hamster vàng','Hamster bông','Hamster socola','Chuột đồng','Chuột nhảy sa mạc','Hamster tiên','Hamster trăng','Hamster ngân hà','Hamster thần tốc','Chuột thần ánh sáng'],
+    penguin: ['Cánh cụt','Cánh cụt hoàng đế','Cánh cụt vua','Cánh cụt băng','Cánh cụt biển','Cánh cụt bão tuyết','Cánh cụt tinh anh','Đại bàng băng','Phượng hoàng băng','Phượng hoàng tuyết','Phượng hoàng thần'],
+    turtle: ['Rùa con','Rùa xanh','Rùa vàng','Rùa hồ','Rùa biển','Rùa mai ngọc','Rùa tiên','Rùa rồng','Huyền vũ','Long quy','Thần quy'],
+    dragon: ['Rồng lửa','Rồng vàng','Rồng hồng ngọc','Rồng ngọc bích','Rồng băng lam','Rồng tím','Rồng lửa cam','Rồng huyết','Rồng bạc','Rồng bóng tối','Long thần tối thượng']
+  };
+  // Cấp 0 giữ màu gốc từng con; cấp 1–10 đổi hẳn bảng màu để nhìn là biết cấp mới.
+  const PET_STAGE_PALETTES = [
+    null,
+    {fur:'#f8c96e', fur2:'#e39a2e', belly:'#fff4da', inner:'#ffd9a0', accent:'#6b4a20', aura:'rgba(255, 205, 90, 0.55)'},
+    {fur:'#f9a8c9', fur2:'#e579a8', belly:'#fff1f8', inner:'#ffc4de', accent:'#7a3557', aura:'rgba(255, 150, 200, 0.55)'},
+    {fur:'#8fe3b6', fur2:'#48b982', belly:'#f0fff7', inner:'#b9f5d5', accent:'#1e6b49', aura:'rgba(110, 230, 170, 0.55)'},
+    {fur:'#8fd0f7', fur2:'#4c9fe0', belly:'#eff8ff', inner:'#bfe2ff', accent:'#1f5380', aura:'rgba(110, 190, 255, 0.55)'},
+    {fur:'#c0a4fb', fur2:'#8a63e8', belly:'#f5f0ff', inner:'#dccbff', accent:'#4a2a8a', aura:'rgba(170, 130, 255, 0.55)'},
+    {fur:'#ffa85c', fur2:'#e86a22', belly:'#fff3e0', inner:'#ffd2a0', accent:'#6b2f10', aura:'rgba(255, 150, 70, 0.6)'},
+    {fur:'#f27a7a', fur2:'#c94040', belly:'#fff0f0', inner:'#ffbcbc', accent:'#6b1a1a', aura:'rgba(255, 110, 110, 0.6)'},
+    {fur:'#e3edf9', fur2:'#a9bfdb', belly:'#fbfdff', inner:'#d3e3f7', accent:'#3b587c', aura:'rgba(190, 220, 255, 0.65)'},
+    {fur:'#9b86e8', fur2:'#5b3fb0', belly:'#e9e0ff', inner:'#c1a9ff', accent:'#2c1763', aura:'rgba(150, 110, 255, 0.65)'},
+    {fur:'#ffd166', fur2:'#d9432f', belly:'#fff3c9', inner:'#ffab5e', accent:'#5a1410', aura:'rgba(255, 80, 60, 0.7)'}
+  ];
+  function petFormName(id, level){
+    const line = PET_FORMS[id] || PET_FORMS.cat;
+    const i = Math.max(0, Math.min(line.length - 1, Number(level) || 0));
+    return line[i];
+  }
+  function petPaletteStyle(level){
+    const lv = Math.max(0, Math.min(PET_STAGE_PALETTES.length - 1, Number(level) || 0));
+    const pal = PET_STAGE_PALETTES[lv];
+    if(!pal) return '';
+    return ` style="--fur:${pal.fur};--fur2:${pal.fur2};--belly:${pal.belly};--inner:${pal.inner};--accent:${pal.accent};--aura:${pal.aura}"`;
+  }
   // Đói quá 1 ngày (24 giờ) không được cho ăn thì thú cưng bị ốm.
   const PET_SICK_AFTER = 24 * 60 * 60 * 1000;
   function petIsSick(pet){
@@ -3246,16 +3298,27 @@
   }
   let petEvolveFlash = '';
   // Vẽ thú cưng "3D" bằng CSS (khối cầu có chiều sâu, mắt, tai, đuôi chuyển động).
-  // mood: 'hungry' khi chưa có thức ăn (mặt buồn + kêu), 'fed' khi đã có thức ăn (vui vẻ).
+  // mood: 'fed' (vui), 'hungry' (đói, buồn), 'sick' (ốm), 'petted'/'eating'/'evolve' (đang phản ứng).
   function petAvatarHtml(id, mood, level){
     const def = petById(id);
     const sick = mood === 'sick';
     const hungry = mood === 'hungry' || sick;
+    const happy = !hungry;
     const lv = Math.max(0, Math.min(PET_MAX_LEVEL, Number(level) || 0));
-    return `<div class="pet3d pet3d-${def.id} stage-${lv} ${hungry ? 'pet-hungry' : 'pet-fed'}${sick ? ' pet-sick' : ''}" role="img" aria-label="${escapeHtml(def.name)}${sick ? ' đang ốm đói' : hungry ? ' đang đói' : ' đang vui'} – cấp ${lv}">
+    const formName = petFormName(def.id, lv);
+    const moodKey = sick ? 'sick' : hungry ? 'hungry' : (mood || 'fed');
+    const bubbleText = sick
+      ? '🤒 Ốm mất rồi…'
+      : hungry
+        ? (def.sound || '')
+        : `${String(def.sound || '').replace(/[!….]+$/,'')}! Vui quá!`;
+    const ariaMood = sick ? 'đang ốm đói' : hungry ? 'đang đói' : 'đang vui';
+    const reactClass = mood === 'petted' ? ' react-love' : mood === 'eating' ? ' reacting-eat' : mood === 'evolve' ? ' reacting-evolve' : '';
+    return `<div class="pet3d pet3d-${def.id} stage-${lv} ${hungry ? 'pet-hungry' : 'pet-fed'}${happy ? ' pet-happy' : ''}${sick ? ' pet-sick' : ''} mood-${escapeHtml(moodKey)}${reactClass}"${petPaletteStyle(lv)} role="img" aria-label="${escapeHtml(formName)} (${escapeHtml(def.name)}) ${ariaMood} – cấp ${lv}">
       <div class="pet3d-aura" aria-hidden="true"></div>
       <div class="pet3d-flames" aria-hidden="true"></div>
-      ${hungry ? `<div class="pet3d-bubble" aria-hidden="true">${sick ? '🤒 Ốm mất rồi…' : escapeHtml(def.sound || '')}</div>` : ''}
+      <div class="pet3d-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="pet3d-bubble" aria-hidden="true">${escapeHtml(bubbleText)}</div>
       <div class="pet3d-shadow"></div>
       <div class="pet3d-body">
         <div class="pet3d-wings" aria-hidden="true"></div>
@@ -3286,6 +3349,8 @@
             <div class="pet3d-jaw" aria-hidden="true"><span></span><span></span><span></span></div>
           </div>
         </div>
+        <div class="pet3d-drop pet3d-tear" aria-hidden="true"></div>
+        <div class="pet3d-drop pet3d-sweat" aria-hidden="true"></div>
       </div>
     </div>`;
   }
@@ -3309,10 +3374,11 @@
     widget.classList.remove('hidden');
     const face = $('petFace');
     if(face){
-      face.setAttribute('aria-label', 'Thú cưng: ' + def.name);
-      face.title = def.name + ' – bấm để chọn thú cưng khác';
-      const mood = pet.food > 0 ? 'fed' : petIsSick(pet) ? 'sick' : 'hungry';
       const level = petLevel(pet);
+      const formName = petFormName(def.id, level);
+      face.setAttribute('aria-label', 'Thú cưng: ' + formName);
+      face.title = formName + ' – bấm để chọn thú cưng khác';
+      const mood = pet.food > 0 ? 'fed' : petIsSick(pet) ? 'sick' : 'hungry';
       if(face.dataset.pet !== def.id || face.dataset.mood !== mood || face.dataset.stage !== String(level)){
         face.dataset.pet = def.id;
         face.dataset.mood = mood;
@@ -3329,7 +3395,8 @@
     widget.classList.remove('pet-pop');
     void widget.offsetWidth;
     widget.classList.add('pet-pop');
-    setTimeout(() => widget.classList.remove('pet-pop'), 900);
+    widget.classList.add('pet-cheer');
+    setTimeout(() => { widget.classList.remove('pet-pop'); widget.classList.remove('pet-cheer'); }, 900);
     const face = $('petFace');
     const avatar = (face && face.querySelector) ? face.querySelector('.pet3d') : null;
     if(avatar){
@@ -3350,24 +3417,26 @@
     const pet = ensurePet(p);
     const def = petById(pet.id);
     const level = petLevel(pet);
+    const formName = petFormName(pet.id, level);
     const sick = petIsSick(pet);
     const mood = pet.food > 0 ? 'fed' : sick ? 'sick' : 'hungry';
     const points = pet.points || 0;
     const inLevel = level >= PET_MAX_LEVEL ? PET_STAGE_POINTS : (points % PET_STAGE_POINTS);
     const pct = Math.round((inLevel / PET_STAGE_POINTS) * 100);
-    const nextName = level < PET_MAX_LEVEL ? petLevelName(level + 1) : '';
+    const nextName = level < PET_MAX_LEVEL ? petFormName(pet.id, level + 1) : '';
     const flash = petEvolveFlash;
     petEvolveFlash = '';
     body.innerHTML = `
       ${flash ? `<p class="evolve-flash">${flash}</p>` : ''}
       <div class="pet-stage">
-        <div class="pet-big" id="petBig">${petAvatarHtml(pet.id, mood, level)}</div>
-        <p class="pet-bubble">${escapeHtml(def.name)} ${pet.food > 0 ? 'đang vui vẻ chờ được cho ăn!' : sick ? 'đang ốm vì đói – bé làm bài đúng để có thức ăn chăm bạn ấy nhé!' : `đang đói bụng kêu "${escapeHtml(def.sound || '')}" – bé làm bài đúng để nhận thức ăn nhé!`}</p>
+        <div class="pet-big" id="petBig" title="Chạm vào thú cưng để vuốt ve nhé!">${petAvatarHtml(pet.id, mood, level)}</div>
+        <p class="pet-bubble">${escapeHtml(formName)} ${pet.food > 0 ? 'đang vui vẻ chờ được cho ăn!' : sick ? 'đang ốm vì đói – bé làm bài đúng để có thức ăn chăm bạn ấy nhé!' : `đang đói bụng kêu "${escapeHtml(def.sound || '')}" – bé làm bài đúng để nhận thức ăn nhé!`}</p>
+        <p class="pet-tip">👆 Chạm vào thú cưng để vuốt ve – nghiêng nhẹ để ngắm bạn ấy ở góc 3D nhé!</p>
         ${sick ? '<p class="pet-sick-note">🤒 Thú cưng bị ốm đói rồi – cho ăn là khoẻ lại ngay!</p>' : ''}
-        <div class="pet-stage-row"><span class="stage-badge">Cấp ${level}/${PET_MAX_LEVEL}</span><span class="stage-name">${petLevelName(level)}</span></div>
-        <div class="pet-ladder" aria-hidden="true">${PET_LEVEL_NAMES.map((nm, i) => `<span class="ladder-step${i === level ? ' current' : ''}${i < level ? ' passed' : ''}" title="${escapeHtml(nm)}">${i}</span>`).join('')}</div>
+        <div class="pet-stage-row"><span class="stage-badge">Cấp ${level}/${PET_MAX_LEVEL}</span><span class="stage-name">${escapeHtml(formName)}</span></div>
+        <div class="pet-ladder" aria-hidden="true">${PET_LEVEL_NAMES.map((nm, i) => `<span class="ladder-step${i === level ? ' current' : ''}${i < level ? ' passed' : ''}" title="${escapeHtml(petFormName(pet.id, i))}">${i}</span>`).join('')}</div>
         <div class="bar-track stage-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-        <p class="stage-note">${level >= PET_MAX_LEVEL ? 'Đã đạt cấp tối đa – Hung thú thượng cổ đã thức tỉnh!' : `${inLevel}/${PET_STAGE_POINTS} điểm tới cấp ${level + 1} – ${nextName}`}</p>
+        <p class="stage-note">${level >= PET_MAX_LEVEL ? `Đã đạt cấp tối đa – ${escapeHtml(formName)} (Hung thú thượng cổ) đã thức tỉnh!` : `${inLevel}/${PET_STAGE_POINTS} điểm tới cấp ${level + 1}: ${escapeHtml(nextName)}`}</p>
         <div class="pet-meter">
           <span>${def.food} Thức ăn: <strong>${pet.food}</strong></span>
           <span>🍽️ Đã cho ăn: <strong>${pet.fed}</strong></span>
@@ -3375,9 +3444,9 @@
         </div>
         <button type="button" class="btn btn-primary btn-small" id="feedPetBtn"${pet.food > 0 ? '' : ' disabled'}>${pet.food > 0 ? `Cho ăn 1 ${def.food} (+${PET_FEED_POINTS} điểm)` : 'Chưa có thức ăn – hãy làm bài đúng nhé!'}</button>
       </div>
-      <p class="auth-note">Mỗi câu trả lời đúng bé nhận 1 thức ăn; mỗi lần cho ăn được ${PET_FEED_POINTS} điểm tiến hoá, đủ ${PET_STAGE_POINTS} điểm lên 1 cấp (tối đa ${PET_MAX_LEVEL} cấp). Chọn một bạn thú cưng yêu thích:</p>
-      <div class="pet-grid">${PETS.map(x => `<button type="button" class="pet-option${x.id === pet.id ? ' active' : ''}" data-pet="${x.id}" title="${x.name}">
-          <span class="po-emoji" aria-hidden="true">${petAvatarHtml(x.id, 'fed', 0)}</span><span class="po-name">${x.name}</span>
+      <p class="auth-note">Mỗi câu trả lời đúng bé nhận 1 thức ăn; mỗi lần cho ăn được ${PET_FEED_POINTS} điểm tiến hoá, đủ ${PET_STAGE_POINTS} điểm lên 1 cấp (tối đa ${PET_MAX_LEVEL} cấp). Mỗi cấp là một dạng thú mới. Chọn một bạn thú cưng yêu thích:</p>
+      <div class="pet-grid">${PETS.map(x => `<button type="button" class="pet-option${x.id === pet.id ? ' active' : ''}" data-pet="${x.id}" title="${escapeHtml(petFormName(x.id, 0))}">
+          <span class="po-emoji" aria-hidden="true">${petAvatarHtml(x.id, 'fed', 0)}</span><span class="po-name">${escapeHtml(petFormName(x.id, 0))}</span>
         </button>`).join('')}</div>`;
   }
   function openPetPanel(){
@@ -3389,6 +3458,69 @@
     const modal = $('petModal');
     if(modal) modal.classList.add('hidden');
   }
+  // Thú cưng "phản ứng" khi bé chạm vào: nhảy, lắc lư, nháy mắt, thả tim.
+  let petReactTimer = null;
+  function reactPet(kind){
+    const big = $('petBig');
+    if(!big) return;
+    const avatar = (big.querySelector && big.querySelector('.pet3d')) || null;
+    if(!avatar || !avatar.classList) return;
+    const kinds = ['love','jump','dance','wink'];
+    const sadMood = avatar.classList.contains('pet-sick') || avatar.classList.contains('pet-hungry');
+    let k = kinds.indexOf(kind) >= 0 ? kind : kinds[Math.floor(Math.random() * kinds.length)];
+    if(sadMood) k = 'sad';
+    ['react-love','react-jump','react-dance','react-wink','react-sad'].forEach(c => avatar.classList.remove(c));
+    void avatar.offsetWidth;
+    avatar.classList.add('react-' + k);
+    const bubble = avatar.querySelector ? avatar.querySelector('.pet3d-bubble') : null;
+    const phrase = {
+      love: 'Ôi thích quá! 💕',
+      jump: 'Nhảy cao nào! 🎵',
+      dance: 'Nhún nhảy vui ghê! 🎶',
+      wink: 'Nháy mắt nè! 😉',
+      sad: avatar.classList.contains('pet-sick') ? 'Khụ khụ… đói quá đi…' : 'Đói bụng quá… cho ăn với!'
+    }[k] || 'Vui quá!';
+    if(bubble){
+      if(!bubble.dataset.base) bubble.dataset.base = bubble.textContent;
+      bubble.textContent = phrase;
+      bubble.classList.add('bubble-react');
+    }
+    if(petReactTimer) clearTimeout(petReactTimer);
+    petReactTimer = setTimeout(() => {
+      if(avatar.classList) ['react-love','react-jump','react-dance','react-wink','react-sad'].forEach(c => avatar.classList.remove(c));
+      if(bubble){
+        bubble.classList.remove('bubble-react');
+        if(bubble.dataset && bubble.dataset.base) bubble.textContent = bubble.dataset.base;
+      }
+    }, 1400);
+  }
+  // Nghiêng thú cưng theo con trỏ/ngón tay để thấy chiều sâu 3D.
+  function tiltPetTo(e){
+    if(!e || typeof e.clientX !== 'number') return;
+    const big = $('petBig');
+    const avatar = big && big.querySelector ? big.querySelector('.pet3d') : null;
+    if(!avatar || !avatar.getBoundingClientRect) return;
+    const r = avatar.getBoundingClientRect();
+    if(!r || !r.width || !r.height) return;
+    const dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+    const dy = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+    avatar.classList.add('is-tilting');
+    if(avatar.style && avatar.style.setProperty){
+      avatar.style.setProperty('--ty', (dx * 20).toFixed(1) + 'deg');
+      avatar.style.setProperty('--tx', (-dy * 14).toFixed(1) + 'deg');
+      avatar.style.setProperty('--ex', (dx * 0.16).toFixed(2) + 'em');
+      avatar.style.setProperty('--ey', (dy * 0.12).toFixed(2) + 'em');
+    }
+  }
+  function resetPetTilt(){
+    const big = $('petBig');
+    const avatar = big && big.querySelector ? big.querySelector('.pet3d') : null;
+    if(!avatar) return;
+    if(avatar.classList) avatar.classList.remove('is-tilting');
+    if(avatar.style && avatar.style.removeProperty){
+      ['--ty','--tx','--ex','--ey'].forEach(p => avatar.style.removeProperty(p));
+    }
+  }
   function choosePet(id){
     const p = currentProfile();
     if(!p || !PETS.some(x => x.id === id)) return;
@@ -3397,6 +3529,7 @@
     saveProfileDb();
     renderPetPanel();
     updatePetWidget();
+    reactPet('jump');
   }
   function feedPet(){
     const p = currentProfile();
@@ -3410,10 +3543,11 @@
     pet.hungryAt = pet.food > 0 ? 0 : Date.now();
     const after = petLevel(pet);
     if(after > before){
-      const def = petById(pet.id);
+      const oldName = petFormName(pet.id, before);
+      const newName = petFormName(pet.id, after);
       petEvolveFlash = after >= PET_MAX_LEVEL
-        ? `🐉 Tiến hoá! ${escapeHtml(def.name)} đã đạt cấp ${after}: Hung thú thượng cổ đã thức tỉnh!`
-        : `🎉 Tiến hoá! ${escapeHtml(def.name)} đã lên cấp ${after}: ${petLevelName(after)}!`;
+        ? `🐉 Tiến hoá! ${escapeHtml(oldName)} → ${escapeHtml(newName)} (cấp ${after}): Hung thú thượng cổ đã thức tỉnh!`
+        : `🎉 Tiến hoá! ${escapeHtml(oldName)} → ${escapeHtml(newName)} (cấp ${after})!`;
     }
     p.lastActiveAt = Date.now();
     saveProfileDb();
@@ -3422,7 +3556,11 @@
     const big = $('petBig');
     if(big){
       big.classList.add('eating');
-      setTimeout(() => big.classList.remove('eating'), 700);
+      setTimeout(() => big.classList.remove('eating'), 750);
+      if(after > before){
+        big.classList.add('evolved');
+        setTimeout(() => big.classList.remove('evolved'), 1700);
+      }
     }
   }
 
