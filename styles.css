@@ -2715,26 +2715,27 @@ body { font-size: 16px; }
 @keyframes pet3d-chew-jaw { from { transform: scaleY(1) rotate(0); } to { transform: scaleY(0.55) rotate(-6deg); } }
 
 /* --- 22.2 Bong bóng thoại luôn hiển thị trong bảng thú cưng --- */
-.pet-stage { padding-top: 32px; }
+.pet-stage { padding-top: 34px; overflow: visible; }
 .pet-stage .pet3d-bubble {
   top: -2.05em;
-  right: -1.8em;
+  right: -1.6em;
   display: block;
   opacity: 0;
+  transform: translateZ(3.6em);
   animation: pet3d-bubble-float 4.2s ease-in-out infinite;
 }
 @keyframes pet3d-bubble-float {
-  0% { opacity: 0; transform: translateY(0.5em) scale(0.88); }
-  10%, 82% { opacity: 1; transform: translateY(0) scale(1); }
-  58% { transform: translateY(-0.25em) scale(1); }
-  100% { opacity: 0; transform: translateY(-0.4em) scale(0.95); }
+  0% { opacity: 0; transform: translateZ(3.6em) translateY(0.5em) scale(0.88); }
+  10%, 82% { opacity: 1; transform: translateZ(3.6em) translateY(0) scale(1); }
+  58% { transform: translateZ(3.6em) translateY(-0.25em) scale(1); }
+  100% { opacity: 0; transform: translateZ(3.6em) translateY(-0.4em) scale(0.95); }
 }
 .pet3d-bubble.bubble-react { animation: pet3d-bubble-pop 1.4s ease both; }
 @keyframes pet3d-bubble-pop {
-  0% { opacity: 0; transform: scale(0.5) translateY(0.6em); }
-  14% { opacity: 1; transform: scale(1.14) translateY(0); }
-  26%, 86% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(0.92) translateY(-0.3em); }
+  0% { opacity: 0; transform: translateZ(3.6em) scale(0.5) translateY(0.6em); }
+  14% { opacity: 1; transform: translateZ(3.6em) scale(1.14) translateY(0); }
+  26%, 86% { opacity: 1; transform: translateZ(3.6em) scale(1); }
+  100% { opacity: 0; transform: translateZ(3.6em) scale(0.92) translateY(-0.3em); }
 }
 .pet3d.pet-hungry .pet3d-bubble { color: #8a4a1a; background: #fff7ec; border-color: #f1d5b6; }
 .pet3d.pet-hungry .pet3d-bubble::after { background: #fff7ec; border-color: #f1d5b6; }
@@ -3526,6 +3527,59 @@ body { font-size: 16px; }
   background: linear-gradient(160deg, #fff0c2 0%, #ff8a3d 45%, #8a1414 100%);
 }
 .pet3d.pet3d-dragon .pet3d-star { top: 1.35em; }
+
+/* --- 22.8 Bảng thú cưng 2 cột: danh sách 13 bạn nằm ngay đầu bảng để luôn thấy Rồng lửa --- */
+#petModal .modal { width: min(920px, 100%); max-height: min(92vh, 780px); }
+.pet-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 12px;
+}
+.pet-chooser { padding: 12px; background: #fff; border: 1px solid #ece3d2; border-radius: 16px; }
+.pet-chooser-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #27324c;
+}
+.pet-count { padding: 2px 9px; font-size: 12px; font-weight: 800; color: #8a4d0a; background: #fff4d6; border-radius: 999px; }
+.pet-chooser .pet-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 0; }
+.pet-chooser .pet-option { position: relative; padding: 6px 3px; }
+.pet-chooser .pet-option .pet3d { font-size: 2.45px; }
+.pet-chooser .po-name { font-size: 11px; white-space: nowrap; }
+.pet-chooser .pet-option.active::after {
+  content: "✓";
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff;
+  background: var(--teal);
+  border-radius: 50%;
+}
+.pet-layout .pet-stage { margin-bottom: 0; }
+.pet-layout .stage-track { width: 100%; max-width: 340px; }
+.pet-layout + .auth-note { margin-top: 2px; }
+@media (max-width: 760px) {
+  #petModal .modal { width: min(560px, 100%); max-height: 92vh; }
+  #petBody.modal-body { padding: 12px 14px 18px; }
+  .pet-layout { grid-template-columns: 1fr; gap: 12px; }
+  .pet-chooser .pet-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .pet-chooser .pet-option { padding: 5px 2px; }
+  .pet-chooser .pet-option .pet3d { font-size: 2.2px; }
+  .pet-chooser .po-name { font-size: 10.5px; }
+}
 
 /* Các bạn thú nhỏ trong lưới chọn: chuyển động khi rê chuột / đang chọn */
 .pet-option:hover .pet3d-body,

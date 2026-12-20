@@ -3428,26 +3428,31 @@
     petEvolveFlash = '';
     body.innerHTML = `
       ${flash ? `<p class="evolve-flash">${flash}</p>` : ''}
-      <div class="pet-stage">
-        <div class="pet-big" id="petBig" title="Chạm vào thú cưng để vuốt ve nhé!">${petAvatarHtml(pet.id, mood, level)}</div>
-        <p class="pet-bubble">${escapeHtml(formName)} ${pet.food > 0 ? 'đang vui vẻ chờ được cho ăn!' : sick ? 'đang ốm vì đói – bé làm bài đúng để có thức ăn chăm bạn ấy nhé!' : `đang đói bụng kêu "${escapeHtml(def.sound || '')}" – bé làm bài đúng để nhận thức ăn nhé!`}</p>
-        <p class="pet-tip">👆 Chạm vào thú cưng để vuốt ve – nghiêng nhẹ để ngắm bạn ấy ở góc 3D nhé!</p>
-        ${sick ? '<p class="pet-sick-note">🤒 Thú cưng bị ốm đói rồi – cho ăn là khoẻ lại ngay!</p>' : ''}
-        <div class="pet-stage-row"><span class="stage-badge">Cấp ${level}/${PET_MAX_LEVEL}</span><span class="stage-name">${escapeHtml(formName)}</span></div>
-        <div class="pet-ladder" aria-hidden="true">${PET_LEVEL_NAMES.map((nm, i) => `<span class="ladder-step${i === level ? ' current' : ''}${i < level ? ' passed' : ''}" title="${escapeHtml(petFormName(pet.id, i))}">${i}</span>`).join('')}</div>
-        <div class="bar-track stage-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-        <p class="stage-note">${level >= PET_MAX_LEVEL ? `Đã đạt cấp tối đa – ${escapeHtml(formName)} (Hung thú thượng cổ) đã thức tỉnh!` : `${inLevel}/${PET_STAGE_POINTS} điểm tới cấp ${level + 1}: ${escapeHtml(nextName)}`}</p>
-        <div class="pet-meter">
-          <span>${def.food} Thức ăn: <strong>${pet.food}</strong></span>
-          <span>🍽️ Đã cho ăn: <strong>${pet.fed}</strong></span>
-          <span>⭐ Điểm tiến hoá: <strong>${points}</strong></span>
+      <div class="pet-layout">
+        <div class="pet-chooser">
+          <p class="pet-chooser-title">Chọn bạn thú cưng <span class="pet-count">${PETS.length} bạn</span></p>
+          <div class="pet-grid">${PETS.map(x => `<button type="button" class="pet-option${x.id === pet.id ? ' active' : ''}" data-pet="${x.id}" title="${escapeHtml(petFormName(x.id, 0))}">
+              <span class="po-emoji" aria-hidden="true">${petAvatarHtml(x.id, 'fed', 0)}</span><span class="po-name">${escapeHtml(petFormName(x.id, 0))}</span>
+            </button>`).join('')}</div>
         </div>
-        <button type="button" class="btn btn-primary btn-small" id="feedPetBtn"${pet.food > 0 ? '' : ' disabled'}>${pet.food > 0 ? `Cho ăn 1 ${def.food} (+${PET_FEED_POINTS} điểm)` : 'Chưa có thức ăn – hãy làm bài đúng nhé!'}</button>
+        <div class="pet-stage">
+          <div class="pet-big" id="petBig" title="Chạm vào thú cưng để vuốt ve nhé!">${petAvatarHtml(pet.id, mood, level)}</div>
+          <p class="pet-bubble">${escapeHtml(formName)} ${pet.food > 0 ? 'đang vui vẻ chờ được cho ăn!' : sick ? 'đang ốm vì đói – bé làm bài đúng để có thức ăn chăm bạn ấy nhé!' : `đang đói bụng kêu "${escapeHtml(def.sound || '')}" – bé làm bài đúng để nhận thức ăn nhé!`}</p>
+          <p class="pet-tip">👆 Chạm vào thú cưng để vuốt ve – nghiêng nhẹ để ngắm bạn ấy ở góc 3D nhé!</p>
+          ${sick ? '<p class="pet-sick-note">🤒 Thú cưng bị ốm đói rồi – cho ăn là khoẻ lại ngay!</p>' : ''}
+          <div class="pet-stage-row"><span class="stage-badge">Cấp ${level}/${PET_MAX_LEVEL}</span><span class="stage-name">${escapeHtml(formName)}</span></div>
+          <div class="pet-ladder" aria-hidden="true">${PET_LEVEL_NAMES.map((nm, i) => `<span class="ladder-step${i === level ? ' current' : ''}${i < level ? ' passed' : ''}" title="${escapeHtml(petFormName(pet.id, i))}">${i}</span>`).join('')}</div>
+          <div class="bar-track stage-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          <p class="stage-note">${level >= PET_MAX_LEVEL ? `Đã đạt cấp tối đa – ${escapeHtml(formName)} (Hung thú thượng cổ) đã thức tỉnh!` : `${inLevel}/${PET_STAGE_POINTS} điểm tới cấp ${level + 1}: ${escapeHtml(nextName)}`}</p>
+          <div class="pet-meter">
+            <span>${def.food} Thức ăn: <strong>${pet.food}</strong></span>
+            <span>🍽️ Đã cho ăn: <strong>${pet.fed}</strong></span>
+            <span>⭐ Điểm tiến hoá: <strong>${points}</strong></span>
+          </div>
+          <button type="button" class="btn btn-primary btn-small" id="feedPetBtn"${pet.food > 0 ? '' : ' disabled'}>${pet.food > 0 ? `Cho ăn 1 ${def.food} (+${PET_FEED_POINTS} điểm)` : 'Chưa có thức ăn – hãy làm bài đúng nhé!'}</button>
+        </div>
       </div>
-      <p class="auth-note">Mỗi câu trả lời đúng bé nhận 1 thức ăn; mỗi lần cho ăn được ${PET_FEED_POINTS} điểm tiến hoá, đủ ${PET_STAGE_POINTS} điểm lên 1 cấp (tối đa ${PET_MAX_LEVEL} cấp). Mỗi cấp là một dạng thú mới. Chọn một bạn thú cưng yêu thích:</p>
-      <div class="pet-grid">${PETS.map(x => `<button type="button" class="pet-option${x.id === pet.id ? ' active' : ''}" data-pet="${x.id}" title="${escapeHtml(petFormName(x.id, 0))}">
-          <span class="po-emoji" aria-hidden="true">${petAvatarHtml(x.id, 'fed', 0)}</span><span class="po-name">${escapeHtml(petFormName(x.id, 0))}</span>
-        </button>`).join('')}</div>`;
+      <p class="auth-note">Mỗi câu trả lời đúng bé nhận 1 thức ăn; mỗi lần cho ăn được ${PET_FEED_POINTS} điểm tiến hoá, đủ ${PET_STAGE_POINTS} điểm lên 1 cấp (tối đa ${PET_MAX_LEVEL} cấp). Mỗi cấp là một dạng thú mới – chọn một bạn thú cưng yêu thích ở danh sách bên trái (trên điện thoại: danh sách phía trên).</p>`;
   }
   function openPetPanel(){
     const modal = $('petModal');
