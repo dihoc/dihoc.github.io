@@ -23,6 +23,13 @@
     {s:'quả táo', unit:'quả'}, {s:'hòn sỏi', unit:'hòn'}, {s:'cây bút chì', unit:'cây'}
   ];
   const name = () => pick(NAMES);
+  // Hai nhân vật khác tên nhau (tránh câu vô lý kiểu "Chi có ít hơn Chi 8 cây").
+  const twoNames = () => {
+    const p1 = name();
+    let p2 = name();
+    while (p2 === p1) p2 = name();
+    return [p1, p2];
+  };
   const obj = () => pick(OBJECTS);
 
   // ---------- State ----------
@@ -303,11 +310,11 @@
 
     G['word-more-less'] = () => {
       const a = randInt(10,60); const d = randInt(2,20);
+      const [p1, p2] = twoNames();
+      const o = obj();
       if(Math.random()<0.5){
-        const p1=name(), p2=name(), o=obj();
         return {text:`${p1} có ${a} ${o.s}. ${p2} có nhiều hơn ${p1} ${d} ${o.s}. Hỏi ${p2} có bao nhiêu ${o.s}?`, answer:`${a} + ${d} = ${a+d} (${o.unit}). Đáp số: ${a+d} ${o.s}.`, skill:'Nhiều hơn/ít hơn'};
       } else {
-        const p1=name(), p2=name(), o=obj();
         return {text:`${p1} có ${a} ${o.s}. ${p2} có ít hơn ${p1} ${d} ${o.s}. Hỏi ${p2} có bao nhiêu ${o.s}?`, answer:`${a} - ${d} = ${a-d} (${o.unit}). Đáp số: ${a-d} ${o.s}.`, skill:'Nhiều hơn/ít hơn'};
       }
     };
@@ -318,8 +325,8 @@
     [2,3,4,5,6,7,8,9].forEach(n=>{ G[`mul-${n}`]=mulTable(n); G[`div-${n}`]=divTable(n); });
     G['div-intro'] = () => { const n=randInt(2,5), b=randInt(2,5); return {text:`Có ${n*b} cái kẹo chia đều cho ${n} bạn. Hỏi mỗi bạn được mấy cái kẹo?`, answer:`${n*b} : ${n} = ${b} (cái). Đáp số: ${b} cái kẹo.`, skill:'Ý nghĩa phép chia'}; };
 
-    G['mul-times'] = () => { const a=randInt(3,12), k=randInt(2,6); const p=name(), o=obj(); return {text:`${p} có ${a} ${o.s}. Số ${o.s} của bạn Hoa gấp ${k} lần số ${o.s} của ${p}. Hỏi Hoa có bao nhiêu ${o.s}?`, answer:`${a} x ${k} = ${a*k} (${o.unit}). Đáp số: ${a*k} ${o.s}.`, skill:'Gấp một số lên nhiều lần'}; };
-    G['div-times'] = () => { const k=randInt(2,6), b=randInt(2,10), a=b*k; const p=name(), o=obj(); return {text:`${p} có ${a} ${o.s}. Số ${o.s} của ${p} giảm đi ${k} lần thì bằng số ${o.s} của Minh. Hỏi Minh có bao nhiêu ${o.s}?`, answer:`${a} : ${k} = ${b} (${o.unit}). Đáp số: ${b} ${o.s}.`, skill:'Giảm đi một số lần'}; };
+    G['mul-times'] = () => { const a=randInt(3,12), k=randInt(2,6); const [p1, p2] = twoNames(), o=obj(); return {text:`${p1} có ${a} ${o.s}. Số ${o.s} của ${p2} gấp ${k} lần số ${o.s} của ${p1}. Hỏi ${p2} có bao nhiêu ${o.s}?`, answer:`${a} x ${k} = ${a*k} (${o.unit}). Đáp số: ${a*k} ${o.s}.`, skill:'Gấp một số lên nhiều lần'}; };
+    G['div-times'] = () => { const k=randInt(2,6), b=randInt(2,10), a=b*k; const [p1, p2] = twoNames(), o=obj(); return {text:`${p1} có ${a} ${o.s}. Số ${o.s} của ${p1} giảm đi ${k} lần thì bằng số ${o.s} của ${p2}. Hỏi ${p2} có bao nhiêu ${o.s}?`, answer:`${a} : ${k} = ${b} (${o.unit}). Đáp số: ${b} ${o.s}.`, skill:'Giảm đi một số lần'}; };
 
     G['find-x'] = () => {
       const kind = randInt(1,4);
@@ -2186,6 +2193,10 @@
       else lines.push('Đặt tính rồi nhân từ phải sang trái; tích riêng thứ hai lùi sang trái một cột rồi cộng các tích riêng.');
       lines.push(`Kiểm tra lại bằng phép ${op === '+' ? 'trừ' : op === '-' ? 'cộng' : op === ':' ? 'nhân' : 'chia'}.`);
     }
+    if(/nhiều hơn/i.test(text)) lines.push('Bài toán "nhiều hơn": lấy số của người ít hơn cộng thêm phần chênh lệch.');
+    else if(/ít hơn/i.test(text)) lines.push('Bài toán "ít hơn": lấy số của người nhiều hơn trừ đi phần chênh lệch.');
+    if(/gấp\s+\d+\s+lần/i.test(text)) lines.push('"Gấp ... lần" nghĩa là lấy số đã biết nhân với số lần.');
+    if(/giảm\s+đi\s+\d+\s+lần/i.test(text)) lines.push('"Giảm đi ... lần" nghĩa là lấy số đã biết chia cho số lần.');
     if(subject === 'tieng-anh'){
       const keys = (EN_GUIDES.map || {})[q._genKey] || [];
       const guide = keys.length ? EN_GUIDES.guides[keys[0]] : null;
