@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="keywords" content="bài tập tiểu học, GDPT 2026, Toán, Tiếng Việt, Tiếng Anh, lớp 1, lớp 2, lớp 3, lớp 4, lớp 5" />
+  <meta name="keywords" content="bài tập tiểu học, GDPT 2026, Toán, Tiếng Việt, Tiếng Anh, Tư duy, bài tập tư duy, câu đố logic, lớp 1, lớp 2, lớp 3, lớp 4, lớp 5" />
   <title>Bài Tập Tiểu Học - Học bài &amp; làm bài tập theo Chương trình GDPT 2026</title>
-  <meta name="description" content="Ứng dụng học bài và tạo bài tập ngẫu nhiên cho học sinh tiểu học Việt Nam theo Chương trình GDPT 2026 (Thông tư 101/2026/TT-BGDĐT) – Lớp 1–5, Toán, Tiếng Việt, Tiếng Anh." />
+  <meta name="description" content="Ứng dụng học bài và tạo bài tập ngẫu nhiên cho học sinh tiểu học Việt Nam theo Chương trình GDPT 2026 (Thông tư 101/2026/TT-BGDĐT) – Lớp 1–5, Toán, Tiếng Việt, Tiếng Anh và các đề thử thách Tư duy: quy luật, suy luận logic, toán tư duy, hình học không gian, ngôn ngữ, tiếng Anh." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261219g" />
+  <link rel="stylesheet" href="styles.css?v=20261228a" />
 </head>
 <body>
   <div class="bg-shapes" aria-hidden="true">
@@ -140,6 +140,9 @@
       </button>
       <button class="view-tab" id="tabExercise" role="tab" aria-selected="false" type="button">
         <span class="view-tab-icon">✏️</span><span>Bài tập</span>
+      </button>
+      <button class="view-tab" id="tabThinking" role="tab" aria-selected="false" type="button">
+        <span class="view-tab-icon">🧠</span><span>Tư duy</span>
       </button>
       <button class="view-tab" id="tabProgress" role="tab" aria-selected="false" type="button">
         <span class="view-tab-icon">📊</span><span>Tiến độ</span>
@@ -301,7 +304,7 @@
               <div class="result-stats">
                 <span class="stat good">✅ Đúng: <strong id="statCorrect">0</strong></span>
                 <span class="stat bad">❌ Sai: <strong id="statWrong">0</strong></span>
-                <span class="stat warn">🟡 Cần phụ huynh chấm: <strong id="statManual">0</strong></span>
+                <span class="stat warn"><span id="statManualLabel">🟡 Cần phụ huynh chấm: </span><strong id="statManual">0</strong></span>
               </div>
             </div>
           </div>
@@ -322,7 +325,89 @@
         </div>
       </section>
     </div>
-    <!-- ===== 4. Tiến độ học tập ===== -->
+    <!-- ===== 4. Tư duy: đề thử thách riêng ===== -->
+    <div id="thinkingView" class="view-panel hidden" role="tabpanel" aria-labelledby="tabThinking">
+      <section class="card thinking-card" aria-labelledby="thinking-title">
+        <header class="card-header">
+          <div class="card-header-left">
+            <span class="card-icon thinking-badge" aria-hidden="true">🧠</span>
+            <div>
+              <h2 id="thinking-title">Luyện tư duy – Thử thách trí óc</h2>
+              <p class="muted">Không học thuộc lòng! Mỗi câu là một câu đố cần quan sát, suy luận và lập luận nhiều bước.</p>
+            </div>
+          </div>
+        </header>
+        <div class="thinking-intro">
+          <p>Chọn <strong>lớp</strong>, <strong>nhóm kỹ năng</strong> và <strong>mức thử thách</strong> rồi bấm <strong>Tạo đề tư duy</strong>. Đề tư duy được chấm ngay như bài tập thường, có <strong>gợi ý</strong> và <strong>cách giải từng bước</strong> (không lộ đáp án), xem đáp án kèm <strong>lời giải thích</strong> vì sao.</p>
+          <p class="thinking-intro-note">Mẹo: mỗi câu tư duy đều có nút <strong>🆘 Không giải được?</strong> – bé thử một mình trước, chỉ mở gợi ý khi thật sự bí nhé!</p>
+        </div>
+        <div class="thinking-controls">
+          <label class="field">
+            <span class="label">Lớp</span>
+            <select id="thinkingGrade">
+              <option value="1">Lớp 1</option>
+              <option value="2" selected>Lớp 2</option>
+              <option value="3">Lớp 3</option>
+              <option value="4">Lớp 4</option>
+              <option value="5">Lớp 5</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">Nhóm kỹ năng</span>
+            <select id="thinkingGroup">
+              <option value="mix" selected>🎲 Tổng hợp nhiều nhóm</option>
+              <option value="quy-luat">🔢 Quy luật &amp; dãy số</option>
+              <option value="suy-luan">🧩 Suy luận logic</option>
+              <option value="toan-tu-duy">🧮 Toán tư duy</option>
+              <option value="hinh-hoc">📐 Hình học &amp; không gian</option>
+              <option value="ngon-ngu">📖 Tư duy ngôn ngữ</option>
+              <option value="english">🌍 Tư duy Tiếng Anh</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">Mức thử thách</span>
+            <select id="thinkingLevel">
+              <option value="easy">Khám phá (dễ)</option>
+              <option value="mixed" selected>Suy luận (vừa)</option>
+              <option value="hard">Thử thách (khó)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">Số câu</span>
+            <select id="thinkingCount">
+              <option value="6">6 câu (thử sức)</option>
+              <option value="10" selected>10 câu (vừa)</option>
+              <option value="15">15 câu (luyện)</option>
+              <option value="20">20 câu (thử thách)</option>
+            </select>
+          </label>
+        </div>
+        <div class="thinking-actions">
+          <button class="btn btn-primary" id="startThinkingBtn" type="button">
+            <span class="btn-icon" aria-hidden="true">🧠</span> Tạo đề tư duy
+          </button>
+          <button class="btn btn-ghost" id="thinkingMixBtn" type="button" title="Trộn đều các nhóm kỹ năng">
+            <span class="btn-icon" aria-hidden="true">🎲</span> Thử thách tổng hợp
+          </button>
+        </div>
+        <div id="thinkingGroups" class="thinking-groups"></div>
+      </section>
+
+      <section class="card thinking-guide-card" id="thinkingGuideCard" aria-labelledby="thinking-guide-title">
+        <header class="card-header">
+          <div class="card-header-left">
+            <span class="card-icon thinking-guide-badge" aria-hidden="true">💡</span>
+            <div>
+              <h2 id="thinking-guide-title">Mẹo tư duy theo nhóm</h2>
+              <p class="muted">Bí kíp suy luận chung – đọc trước khi làm để biết bắt đầu từ đâu.</p>
+            </div>
+          </div>
+        </header>
+        <div id="thinkingGuide" class="thinking-guide"></div>
+      </section>
+    </div>
+
+    <!-- ===== 5. Tiến độ học tập ===== -->
     <div id="progressView" class="view-panel hidden" role="tabpanel" aria-labelledby="tabProgress">
       <section class="card progress-card" aria-labelledby="progress-title">
         <header class="card-header">
@@ -374,7 +459,7 @@
   <script>
     // Tự làm mới khi có bản cập nhật mới (tránh trình duyệt giữ bản cũ).
     (function(){
-      var BUILD = '20261219g';
+      var BUILD = '20261228a';
       try {
         var tag = document.getElementById('buildTag');
         if(tag) tag.textContent = 'Phiên bản ' + BUILD + '.';
@@ -389,11 +474,11 @@
     })();
   </script>
 
-  <script src="data/curriculum.js?v=20261219g"></script>
-  <script src="data/topic-map.js?v=20261219g"></script>
-  <script src="data/lessons-math.js?v=20261219g"></script>
-  <script src="data/lessons-vi.js?v=20261219g"></script>
-  <script src="data/lessons-en.js?v=20261219g"></script>
-  <script src="app.js?v=20261219g"></script>
+  <script src="data/curriculum.js?v=20261228a"></script>
+  <script src="data/topic-map.js?v=20261228a"></script>
+  <script src="data/lessons-math.js?v=20261228a"></script>
+  <script src="data/lessons-vi.js?v=20261228a"></script>
+  <script src="data/lessons-en.js?v=20261228a"></script>
+  <script src="app.js?v=20261228a"></script>
 </body>
 </html>

@@ -1481,7 +1481,7 @@ input[type="range"]::-moz-range-thumb {
   .lesson-content { grid-template-columns: minmax(0, 1fr); }
   .pattern-grid { grid-template-columns: minmax(0, 1fr); }
   .paper { padding: 20px 18px 18px; }
-  .view-switch { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .view-switch { align-self: stretch; display: grid; grid-template-columns: repeat(4, 1fr); }
   .view-tab { justify-content: center; }
   .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .subject-bars { grid-template-columns: minmax(0, 1fr); }
@@ -3604,4 +3604,171 @@ body { font-size: 16px; }
   .pet-big.evolved::before,
   .pet3d-crest::after { animation: none !important; }
   .pet3d-fx { display: none; }
+}
+
+/* ===== 17. Tư duy: đề thử thách riêng ===== */
+#tabThinking.active {
+  color: #4b3fc4;
+  background: #efeaff;
+  box-shadow: inset 0 0 0 1px #d9d0ff;
+}
+.thinking-badge { background: #efeaff; border-color: #dcd3ff; }
+.thinking-guide-badge { background: #fff4e8; border-color: #ffe0c2; }
+.thinking-card, .thinking-guide-card { padding: 22px 26px 24px; }
+.thinking-intro {
+  margin-bottom: 16px;
+  padding: 13px 16px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #38405c;
+  background: linear-gradient(135deg, #f4f1ff 0%, #eef8ff 100%);
+  border: 1px solid #ddd6fb;
+  border-radius: 14px;
+}
+.thinking-intro p { margin: 0; }
+.thinking-intro-note { margin-top: 6px !important; font-size: 13.5px; color: #5c5a86; }
+.thinking-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin-bottom: 14px;
+}
+.thinking-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.thinking-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tg-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  font: inherit;
+  text-align: left;
+  color: #2d3552;
+  background: #fffdfb;
+  border: 1.5px solid #e9e3d8;
+  border-radius: 15px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.tg-card:hover { transform: translateY(-2px); border-color: #c9bdfa; box-shadow: 0 8px 18px rgba(76, 63, 196, 0.10); }
+.tg-card.active {
+  background: linear-gradient(160deg, #f7f4ff 0%, #eef9fb 100%);
+  border-color: #a99af5;
+  box-shadow: 0 0 0 2px rgba(108, 92, 231, 0.12), 0 8px 18px rgba(76, 63, 196, 0.10);
+}
+.tg-mix { border-style: dashed; }
+.tg-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 21px;
+  background: #f3efff;
+  border: 1px solid #e2daff;
+  border-radius: 12px;
+}
+.tg-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tg-body strong {
+  font-family: "Baloo 2", "Nunito", cursive;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #2b2f55;
+}
+.tg-body > span { font-size: 13px; line-height: 1.55; color: #5d647d; }
+.tg-skills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.tg-skills em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  color: #5b49c9;
+  background: #efeaff;
+  border-radius: 999px;
+}
+.tg-body .tg-count { font-size: 11.5px; font-weight: 800; color: #8a7a5c; }
+.thinking-guide { display: flex; flex-direction: column; gap: 14px; }
+.tg-method {
+  padding: 14px 16px;
+  background: #fffaf0;
+  border: 1px solid #f3e4c4;
+  border-radius: 14px;
+}
+.tg-method h3 {
+  margin: 0 0 8px;
+  font-family: "Baloo 2", "Nunito", cursive;
+  font-size: 17px;
+  color: #7a5b15;
+}
+.tg-method ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #4a4634;
+}
+.tg-guide-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tg-guide-item {
+  padding: 14px 16px;
+  background: #fbfcff;
+  border: 1px solid #e2e8f6;
+  border-radius: 14px;
+}
+.tg-guide-item h3 {
+  margin: 0 0 6px;
+  font-family: "Baloo 2", "Nunito", cursive;
+  font-size: 17px;
+  color: #2f3a68;
+}
+.tg-guide-desc { margin: 0 0 6px; font-size: 13.5px; line-height: 1.6; color: #4e5874; }
+.tg-guide-skills { margin: 0 0 6px; font-size: 12.5px; line-height: 1.5; color: #5b49c9; }
+.tg-guide-item ul {
+  margin: 0;
+  padding-left: 19px;
+  display: grid;
+  gap: 5px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #39425a;
+}
+.question-item.is-thinking { border-color: #ddd5fd; }
+.question-item.is-thinking .q-tag { color: #4f3fc4; background: #f0ecff; }
+.q-explain {
+  margin-top: 6px;
+  padding-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #2b5a4d;
+  border-top: 1px dashed #b9e2d6;
+}
+.lesson-block.lesson-challenge {
+  grid-column: 1 / -1;
+  background: linear-gradient(150deg, #f8f5ff 0%, #fffdf8 60%, #f2fbf8 100%);
+  border-color: #ddd5fb;
+}
+.lesson-block.lesson-challenge h3 { color: #4b3fc4; }
+.challenge-lead { margin: 0 0 8px; font-size: 14px; line-height: 1.65; color: #45466b; }
+.challenge-list { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 7px; font-size: 14.5px; line-height: 1.65; color: #2f3350; }
+.challenge-list li::marker { font-weight: 800; color: #6c5ce7; }
+.challenge-more { margin: 0 0 8px; font-size: 13.5px; line-height: 1.6; color: #4a4d70; }
+.challenge-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.thinking-jump { background: #f3efff !important; border-color: #d7ccff !important; color: #4b3fc4 !important; font-weight: 800; }
+.thinking-jump:hover { background: #e9e2ff !important; }
+@media (min-width: 821px) {
+  .subject-bars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 820px) {
+  .thinking-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .thinking-groups, .tg-guide-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .view-tab { padding: 8px 5px; gap: 4px; font-size: 12.5px; }
+  .view-tab-icon { font-size: 14px; }
+  .thinking-card, .thinking-guide-card { padding: 16px 14px 18px; }
+  .thinking-controls { gap: 10px; }
+  .tg-card { padding: 11px 12px; gap: 10px; }
+  .tg-icon { width: 36px; height: 36px; font-size: 18px; }
 }

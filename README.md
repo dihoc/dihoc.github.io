@@ -6,9 +6,11 @@
 
 - **3 môn học:** Toán, Tiếng Việt, Tiếng Anh – đủ 35 tuần học cho cả 5 khối lớp.
 - **Bài học** và **Bài tập** tách riêng thành hai thẻ: bài học có mục tiêu, quy tắc, ví dụ mẫu, lỗi thường gặp, mẹo nhớ; bài tập sinh đề ngẫu nhiên theo tuần, chủ đề hoặc kỳ thi (giữa kì, cuối kì, cuối năm).
+- **Tư duy – thử thách trí óc (thẻ "Tư duy"):** đề thử thách riêng gồm 6 nhóm kỹ năng (quy luật & dãy số, suy luận logic, toán tư duy, hình học & không gian, tư duy ngôn ngữ, tư duy tiếng Anh) với 45 dạng bài cho lớp 1–5, 3 mức Khám phá – Suy luận – Thử thách; mỗi câu có gợi ý và **cách giải từng bước (không lộ đáp án)**, khi xem đáp án có **lời giải thích vì sao**.
+- **Tăng tư duy trong mọi đề & bài học:** mỗi đề Toán / Tiếng Việt / Tiếng Anh tự ghép thêm 2–3 câu thử thách vận dụng ở cuối đề (chấm tự động, ghi vào môn Tư duy); mỗi bài học có khối **"Thử thách tư duy – Vận dụng & lập luận"** với câu hỏi mở và nút mở nhanh đề tư duy cùng nhóm.
 - **Hồ sơ học tập:** đăng ký / đăng nhập bằng **tên đăng nhập + mật khẩu** (nhiều tài khoản trên cùng máy, kèm tên bé, lớp, ảnh đại diện), dữ liệu lưu trong trình duyệt; có thể **chuyển hồ sơ sang máy khác bằng mã hồ sơ** (sao lưu rồi dán mã để đăng nhập trên điện thoại/máy tính khác).
 - **Thú cưng học tập:** mỗi câu trả lời đúng nhận 1 thức ăn; bé chọn 1 trong 13 thú cưng 3D hoạt hình (mèo, cún, thỏ, gấu trúc, rồng lửa…), vuốt ve để thú cưng nghiêng 3D, nhảy, thả tim, nhún nhảy, nháy mắt; thú cưng có cảm xúc vui – đói – ốm rõ rệt và tiến hoá qua 10 cấp, mỗi cấp là một dạng khác hẳn về tên gọi, màu lông và đặc điểm (sừng, cánh, bờm, lửa…).
-- **Báo cáo tiến độ (thẻ "Tiến độ"):** điểm theo từng môn, lộ trình 35 tuần (tuần đã xong / đang học / chưa học), danh sách **lỗ hổng tri thức** (mảng kiến thức đúng dưới 65%), **gợi ý nên học gì tiếp** và lịch sử các lượt làm đề.
+- **Báo cáo tiến độ (thẻ "Tiến độ"):** điểm theo từng môn (kể cả Tư duy), lộ trình 35 tuần (tuần đã xong / đang học / chưa học), danh sách **lỗ hổng tri thức** (mảng kiến thức đúng dưới 65%), **gợi ý nên học gì tiếp** và lịch sử các lượt làm đề; lỗ hổng tư duy có nút luyện tập trung đúng dạng bài.
 - **Tự chấm điểm:** nộp từng câu hoặc chấm tất cả, hiển thị điểm % và gợi ý phần cần ôn lại; câu tự luận có nút chấm thủ công cho phụ huynh.
 - **Học tiếng Anh:** từ vựng theo chủ đề, mẫu câu trọng tâm, giải thích cách ghép câu, phát âm bằng Web Speech API.
 - **Tiện ích:** in / lưu PDF, chia sẻ qua Zalo hoặc Web Share.

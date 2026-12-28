@@ -11,6 +11,9 @@
   const sample = (arr, n) => shuffle(arr).slice(0, n);
   const uid = () => Math.random().toString(36).slice(2,9);
 
+  // Môn "Tư duy" là môn bổ trợ (không nằm trong chương trình 3 môn chính) dùng cho tab Tư duy.
+  if(typeof SUBJECTS !== 'undefined' && SUBJECTS) SUBJECTS['tu-duy'] = 'Tư duy';
+
   function escapeHtml(s){
     return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   }
@@ -100,6 +103,8 @@
     topic: '',
     count: 15,
     level: 'mixed',
+    paperKind: 'subject', // 'subject' | 'thinking'
+    thinking: { grade: 2, group: 'mix', level: 'mixed', count: 10 },
     lastQuestions: []
   };
 
@@ -1270,8 +1275,1416 @@
     return () => ({text:'Câu hỏi luyện tập.', answer:'—', skill:'Luyện tập'});
   }
 
+  // ---------- Tư duy: bộ sinh câu hỏi rèn tư duy (module riêng) ----------
+  // Mỗi câu tư duy: { text, answer, hint, explain, steps[], skill, strict }.
+  // - hint: gợi ý hướng suy nghĩ (không phải đáp án)
+  // - steps: các bước phương pháp (không chứa số liệu/đáp án)
+  // - explain: lời giải thích ngắn vì sao ra đáp án (hiện riêng khi xem đáp án)
+  const THINK_GROUPS = [
+    { id: 'quy-luat', name: 'Quy luật & dãy số', icon: '🔢', desc: 'Nhìn ra quy luật ẩn trong dãy số, hình và chữ cái để đoán phần tiếp theo.', skills: ['Quan sát', 'Dự đoán', 'Kiểm chứng'] },
+    { id: 'suy-luan', name: 'Suy luận logic', icon: '🧩', desc: 'Từ vài dữ kiện rời rạc, biết loại trừ và suy ra điều chắc chắn đúng.', skills: ['Loại trừ', 'Lập luận', 'Suy luận có điều kiện'] },
+    { id: 'toan-tu-duy', name: 'Toán tư duy', icon: '🧮', desc: 'Các bài toán đố cần đi ngược, lập luận nhiều bước thay vì áp công thức.', skills: ['Tính ngược', 'Mô hình hóa', 'Lập luận số học'] },
+    { id: 'hinh-hoc', name: 'Hình học & không gian', icon: '📐', desc: 'Đếm hình, tưởng tượng gấp – cắt – xoay và nhìn hình học bằng mắt tư duy.', skills: ['Quan sát có hệ thống', 'Tưởng tượng không gian', 'Đếm không sót'] },
+    { id: 'ngon-ngu', name: 'Tư duy ngôn ngữ', icon: '📖', desc: 'Hiểu nghĩa, tìm quan hệ giữa các từ, phát hiện cái khác nhóm và giải câu đố.', skills: ['Liên tưởng', 'Phân loại', 'Hiểu nghĩa bóng'] },
+    { id: 'english', name: 'Tư duy Tiếng Anh', icon: '🌍', desc: 'Đố vui, tìm từ khác nhóm, suy luận đơn giản bằng tiếng Anh để dùng ngôn ngữ để nghĩ.', skills: ['Vocabulary logic', 'Word play', 'Mini logic'] }
+  ];
+
+  function thinkTier(level){
+    const l = String(level || '').toLowerCase();
+    if(l === 'kham-pha' || l === 'easy') return 'easy';
+    if(l === 'thach-thuc' || l === 'hard') return 'hard';
+    return 'medium';
+  }
+  function tdCtx(o){
+    const opts = (o && typeof o === 'object') ? o : {};
+    return { grade: clamp(parseInt(opts.grade, 10) || 3, 1, 5), tier: thinkTier(opts.level) };
+  }
+  function tdPick(tier, easy, medium, hard){
+    return tier === 'easy' ? easy : tier === 'hard' ? hard : medium;
+  }
+  const TD_STEPS = {
+    pattern: [
+      'Viết các số (hoặc ký hiệu) ra nháp và quan sát xem chúng thay đổi theo chiều nào.',
+      'Thử tìm hiệu hoặc thương giữa hai số liền nhau để phát hiện quy luật.',
+      'Kiểm tra quy luật vừa đoán với tất cả các số trong dãy, không chỉ một cặp.',
+      'Áp dụng quy luật cho phần còn thiếu rồi thử lại một lần nữa.'
+    ],
+    logic: [
+      'Gạch dưới các dữ kiện quan trọng và câu hỏi cần trả lời.',
+      'Tóm tắt dữ kiện thành sơ đồ, bảng hoặc các mũi tên ra nháp.',
+      'Loại dần những khả năng không thể xảy ra, giữ lại điều chắc chắn đúng.',
+      'Thử lại bằng cách kiểm tra từng dữ kiện đề bài với kết quả vừa tìm.'
+    ],
+    reverse: [
+      'Xác định rõ các bước đã làm và kết quả cuối cùng của bài toán.',
+      'Đi ngược từ kết quả: phép cộng đổi thành phép trừ, phép trừ đổi thành phép cộng, phép nhân đổi thành phép chia.',
+      'Thực hiện lần lượt các phép tính ngược theo đúng thứ tự ngược lại.',
+      'Thử lại bằng cách làm xuôi từ kết quả vừa tìm xem có ra đúng đề bài không.'
+    ],
+    assumption: [
+      'Cứ giả sử một tình huống cực đoan (ví dụ tất cả đều là một loại) rồi tính xem khi đó được bao nhiêu.',
+      'So sánh kết quả giả sử với dữ kiện thật của đề bài để xem chênh lệch bao nhiêu.',
+      'Mỗi lần thay một đối tượng này bằng đối tượng khác thì đại lượng đang xét thay đổi bao nhiêu?',
+      'Tính số lần cần thay rồi suy ra số lượng từng loại, cuối cùng thử lại tổng và hiệu.'
+    ],
+    count: [
+      'Đánh số hoặc đặt tên cho từng đối tượng để dễ theo dõi.',
+      'Đếm có thứ tự: bắt đầu từ đối tượng thứ nhất, lần lượt sang các đối tượng tiếp theo.',
+      'Mỗi lần đếm nhớ loại bỏ những trường hợp đã bị tính trùng.',
+      'Kiểm tra lại bằng một cách đếm khác (ví dụ đếm theo chiều ngược lại).'
+    ],
+    space: [
+      'Vẽ hoặc tưởng tượng hình ra nháp, đánh dấu những phần đề bài nhắc tới.',
+      'Chia hình thành các nhóm nhỏ theo hình dạng hoặc kích thước để đếm cho gọn.',
+      'Tưởng tượng thao tác gấp, cắt hoặc xoay từng bước một.',
+      'Cộng các nhóm lại và kiểm tra xem có bỏ sót hay đếm trùng hình nào không.'
+    ],
+    word: [
+      'Đọc kỹ từng từ trong câu hỏi và xác định mối liên hệ giữa chúng.',
+      'Tìm điểm chung của các đối tượng được nhắc tới.',
+      'Loại phương án không cùng nhóm hoặc không cùng quan hệ với các đối tượng còn lại.',
+      'Đọc lại cả câu với phương án đã chọn để chắc chắn nó hợp lý.'
+    ],
+    english: [
+      'Đọc to câu hỏi tiếng Anh và gạch dưới các từ khóa.',
+      'Dịch nhanh ý chính sang tiếng Việt để hiểu đề đang hỏi gì.',
+      'Loại dần các phương án không hợp nghĩa hoặc không đúng ngữ pháp.',
+      'Đọc lại cả câu với đáp án đã chọn để kiểm tra.'
+    ]
+  };
+
+  // Tạo câu hỏi trắc nghiệm A–D (hoặc 3 phương án): trộn phương án, trả về đáp án "B. nội dung".
+  function tdMcq(stem, opts, correctIdx, explain){
+    const letters = ['A', 'B', 'C', 'D'];
+    const arr = opts.map((t, i) => ({ t: t, ok: i === correctIdx }));
+    const mixed = shuffle(arr);
+    const pos = mixed.findIndex(x => x.ok);
+    const lines = mixed.map((x, k) => `${letters[k]}. ${x.t}`);
+    return {
+      text: stem + '\n' + lines.join('\n'),
+      answer: `${letters[pos]}. ${opts[correctIdx]}`,
+      explain: explain || '',
+      strict: true
+    };
+  }
+  // Trộn 3–4 phương án sai quanh đáp án đúng (dùng cho các câu dạng chữ).
+  function tdMcqWith(stem, correct, wrongs, explain){
+    const opts = [correct].concat(sample(wrongs.filter(w => w !== correct), 3));
+    return tdMcq(stem, opts, 0, explain);
+  }
+  const TD_NUM_WRONG = (ans, spread) => {
+    const s = spread || 1;
+    const out = [];
+    [ans + s, ans - s, ans + s * 2, Math.max(1, ans - s * 2)].forEach(v => { if(v !== ans && v > 0 && !out.includes(v)) out.push(v); });
+    return out;
+  };
+
+  const TD_MCQ_HINT = 'Đọc kỹ câu hỏi và gạch dưới từ khóa. Lần lượt xét từng phương án: loại phương án không khớp với dữ kiện hoặc không cùng nhóm với các phương án còn lại, rồi kiểm tra lại phương án đã chọn.';
+  function makeThinkingGenerators(){
+    const G = {};
+    const META = {};
+    const add = (group, key, min, max, fn, name) => {
+      const tag = 'td-' + key;
+      META[tag] = { group: group, name: name, min: min, max: max };
+      G[tag] = (o) => {
+        const q = fn(o || {});
+        if(q){
+          if(!q.skill) q.skill = name;
+          if(q.explain === undefined) q.explain = '';
+          if(!q.steps) q.steps = TD_STEPS.logic;
+          if(q.strict === undefined) q.strict = true;
+          if(q.hint === undefined) q.hint = /^[A-D]\.\s/.test(String(q.answer || '')) ? TD_MCQ_HINT : '';
+        }
+        return q;
+      };
+    };
+
+    // ===== NHÓM 1: QUY LUẬT & DÃY SỐ =====
+    add('quy-luat', 'quy-luat-cong', 1, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      let step, start, n = 5, up = true;
+      if(grade <= 2){ step = tdPick(tier, randInt(1, 3), randInt(2, 4), randInt(3, 6)); start = randInt(1, 9); }
+      else if(grade === 3){ step = tdPick(tier, randInt(2, 4), randInt(4, 8), randInt(6, 12)); start = randInt(2, 20); }
+      else { step = tdPick(tier, randInt(3, 6), randInt(6, 12), randInt(10, 25)); start = randInt(3, 40); }
+      if(tier !== 'easy' && Math.random() < 0.4) up = false;
+      const seq = [];
+      if(up){ for(let i = 0; i < n; i++) seq.push(start + i * step); }
+      else {
+        const top = step * n + step + randInt(1, 3 * step);
+        start = top;
+        for(let i = 0; i < n; i++) seq.push(top - i * step);
+      }
+      const ans = up ? start + n * step : start - n * step;
+      return {
+        text: `Điền số tiếp theo của dãy: ${seq.join(', ')}, ...`,
+        answer: String(ans),
+        hint: 'Tính hiệu của hai số liền nhau trong dãy để xem mỗi bước thay đổi bao nhiêu, rồi xem dãy tăng hay giảm.',
+        explain: up
+          ? `Hai số liền nhau hơn kém nhau ${step} đơn vị và dãy tăng dần, nên số tiếp theo là ${seq[n - 1]} + ${step} = ${ans}.`
+          : `Hai số liền nhau kém nhau ${step} đơn vị và dãy giảm dần, nên số tiếp theo là ${seq[n - 1]} - ${step} = ${ans}.`,
+        steps: TD_STEPS.pattern,
+        skill: 'Quy luật: dãy cộng – trừ đều'
+      };
+    }, 'Dãy số cách đều');
+
+    add('quy-luat', 'quy-luat-nhan', 1, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      let k, start, n = 4, down = false;
+      if(grade <= 2){ k = 2; start = pick([1, 2, 3, 4]); n = 4; }
+      else {
+        k = tdPick(tier, pick([2, 3]), pick([2, 3, 4]), pick([3, 4, 5]));
+        start = randInt(2, k === 2 ? 6 : 4);
+        if(tier === 'hard' && Math.random() < 0.4) down = true;
+      }
+      if(tier === 'easy' && grade >= 3) k = 2;
+      const seq = [];
+      let ans;
+      if(down){
+        // dãy giảm: chia đều cho k
+        const top = start * Math.pow(k, n);
+        for(let i = 0; i <= n; i++) seq.push(top / Math.pow(k, i));
+        ans = top / Math.pow(k, n + 1);
+        seq.pop();
+      } else {
+        for(let i = 0; i < n; i++) seq.push(start * Math.pow(k, i));
+        ans = start * Math.pow(k, n);
+      }
+      return {
+        text: `Điền số tiếp theo của dãy: ${seq.join(', ')}, ...`,
+        answer: String(ans),
+        hint: 'Thử lấy số đứng sau chia cho số đứng ngay trước nó xem được mấy lần.',
+        explain: down
+          ? `Mỗi số giảm đi ${k} lần so với số liền trước, nên số tiếp theo là ${seq[n - 1]} : ${k} = ${ans}.`
+          : `Mỗi số gấp ${k} lần số liền trước, nên số tiếp theo là ${seq[n - 1]} × ${k} = ${ans}.`,
+        steps: TD_STEPS.pattern,
+        skill: 'Quy luật: dãy nhân – chia đều'
+      };
+    }, 'Dãy số gấp – giảm đều');
+
+    add('quy-luat', 'quy-luat-xen', 2, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const hi = (grade <= 2 || tier === 'easy') ? 4 : (tier === 'hard' ? 9 : 6);
+      let a = randInt(2, hi), b = randInt(2, hi);
+      if(a === b) b = a + 1;
+      const x0 = randInt(1, 6), y0 = randInt(2, 9);
+      const seq = [];
+      for(let i = 0; i < 4; i++){ seq.push(x0 + i * a); seq.push(y0 + i * b); }
+      const ans = y0 + 4 * b;
+      return {
+        text: `Điền số còn thiếu: ${seq.join(', ')}, ...`,
+        answer: String(ans),
+        hint: 'Tách dãy thành hai dãy: các số ở vị trí thứ 1, 3, 5, 7... và các số ở vị trí thứ 2, 4, 6, 8... Mỗi dãy có quy luật riêng.',
+        explain: `Các số ở vị trí lẻ: ${x0}, ${x0 + a}, ${x0 + 2 * a}, ${x0 + 3 * a} (cộng thêm ${a}). Các số ở vị trí chẵn: ${y0}, ${y0 + b}, ${y0 + 2 * b}, ${y0 + 3 * b} (cộng thêm ${b}). Số cần tìm là số chẵn tiếp theo: ${y0 + 3 * b} + ${b} = ${ans}.`,
+        steps: TD_STEPS.pattern,
+        skill: 'Quy luật: dãy xen kẽ'
+      };
+    }, 'Dãy số xen kẽ');
+
+    add('quy-luat', 'quy-luat-hieu', 3, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const start = randInt(1, tier === 'hard' ? 8 : 5);
+      const d0 = randInt(1, 3);
+      const inc = (tier === 'hard' || grade >= 4) ? pick([2, 3]) : 1;
+      const n = 5;
+      const seq = [start];
+      let d = d0;
+      for(let i = 1; i < n; i++){ seq.push(seq[i - 1] + d); d += inc; }
+      const ans = seq[n - 1] + d;
+      const diffs = seq.slice(1).map((v, i) => v - seq[i]);
+      return {
+        text: `Điền số tiếp theo của dãy: ${seq.join(', ')}, ...`,
+        answer: String(ans),
+        hint: 'Tính hiệu của từng cặp số liền nhau rồi xem chính các hiệu đó có quy luật gì.',
+        explain: `Hiệu giữa hai số liền nhau là ${diffs.join(', ')}; các hiệu này tăng dần ${inc} đơn vị nên hiệu tiếp theo là ${d}. Vậy số tiếp theo là ${seq[n - 1]} + ${d} = ${ans}.`,
+        steps: TD_STEPS.pattern,
+        skill: 'Quy luật: hiệu tăng dần'
+      };
+    }, 'Dãy số hiệu tăng dần');
+
+    add('quy-luat', 'quy-luat-fibonacci', 2, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      let a = randInt(1, grade <= 2 ? 2 : 4), b = randInt(2, grade <= 2 ? 4 : 6);
+      if(tier === 'hard'){ a = randInt(2, 6); b = randInt(3, 8); }
+      const seq = [a, b];
+      for(let i = 2; i < 5; i++) seq.push(seq[i - 1] + seq[i - 2]);
+      const ans = seq[4] + seq[3];
+      return {
+        text: `Điền số tiếp theo của dãy: ${seq.join(', ')}, ...`,
+        answer: String(ans),
+        hint: 'Thử cộng hai số liền nhau xem có bằng số đứng ngay sau chúng không.',
+        explain: `Mỗi số (từ số thứ ba) bằng tổng hai số liền trước: ${seq[2]} = ${seq[0]} + ${seq[1]}, ... Số tiếp theo là ${seq[3]} + ${seq[4]} = ${ans}.`,
+        steps: TD_STEPS.pattern,
+        skill: 'Quy luật: tổng hai số liền trước'
+      };
+    }, 'Dãy kiểu Fibonacci');
+
+    add('quy-luat', 'quy-luat-hinh', 1, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const shapes = ['tròn', 'vuông', 'tam giác', 'ngôi sao'];
+      const blocks = tier === 'easy'
+        ? [['tròn', 'vuông'], ['tròn', 'tròn', 'vuông'], ['vuông', 'tam giác', 'vuông', 'tam giác']]
+        : tier === 'medium'
+          ? [['tròn', 'vuông', 'tam giác'], ['tròn', 'vuông', 'tròn', 'ngôi sao'], ['tam giác', 'tròn', 'vuông', 'vuông']]
+          : [['tròn', 'vuông', 'tam giác', 'vuông'], ['ngôi sao', 'tròn', 'tròn', 'vuông', 'vuông'], ['tam giác', 'vuông', 'tròn', 'ngôi sao', 'tròn']];
+      const block = pick(blocks);
+      const seq = [];
+      for(let i = 0; i < block.length * 2 + 1; i++) seq.push(block[i % block.length]);
+      const next = block[(block.length * 2 + 1) % block.length];
+      const label = s => s.charAt(0).toUpperCase() + s.slice(1);
+      const stem = `Hình nào tiếp theo trong dãy sau?\n${seq.map(label).join(', ')}, ...`;
+      const correct = 'Hình ' + next;
+      const wrongs = shapes.filter(s => s !== next).map(s => 'Hình ' + s);
+      const q = tdMcqWith(stem, correct, wrongs, `Dãy lặp lại theo nhóm ${block.map(label).join(' – ')}. Sau ${seq.length} hình, hình tiếp theo là ${label(next)}.`);
+      q.skill = 'Quy luật: chuỗi hình';
+      q.steps = TD_STEPS.pattern;
+      return q;
+    }, 'Quy luật hình');
+
+    add('quy-luat', 'quy-luat-bang', 2, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const mult = (grade >= 4 && tier !== 'easy') || tier === 'hard';
+      const lim = grade <= 2 ? 9 : 12;
+      const rows = [];
+      for(let i = 0; i < 3; i++){
+        const a = randInt(2, lim), b = randInt(2, lim);
+        rows.push(mult ? [a, b, a * b] : [a, b, a + b]);
+      }
+      // hàng cuối thường chứa ô ? (đôi khi là hàng đầu/cuối để tránh đoán mò)
+      const hideRow = Math.random() < 0.7 ? 2 : randInt(0, 1);
+      const hideCol = randInt(0, 2);
+      const ans = rows[hideRow][hideCol];
+      const shown = rows.map((r, ri) => r.map((v, ci) => (ri === hideRow && ci === hideCol) ? '?' : String(v)).join('    ')).join('\n');
+      // Lời giải phải khớp với vị trí ô ?: ô thứ ba thì tính xuôi, ô thứ nhất/thứ hai thì tính ngược.
+      const hr = rows[hideRow];
+      let how;
+      if(hideCol === 2) how = mult ? `${hr[0]} × ${hr[1]} = ${ans}` : `${hr[0]} + ${hr[1]} = ${ans}`;
+      else {
+        const known = hideCol === 1 ? hr[0] : hr[1];
+        how = mult ? `${hr[2]} : ${known} = ${ans}` : `${hr[2]} - ${known} = ${ans}`;
+      }
+      return {
+        text: `Tìm số còn thiếu ở dấu ? trong bảng sau:\n${shown}`,
+        answer: String(ans),
+        hint: 'Quan sát từng hàng đã đủ số: thử xem số thứ ba liên hệ thế nào với hai số đầu (cộng hay nhân?).',
+        explain: `Mỗi hàng: số thứ ba bằng ${mult ? 'tích' : 'tổng'} hai số đầu. Ở hàng chứa dấu ?, ${how}.`,
+        steps: TD_STEPS.pattern,
+        skill: 'Quy luật: bảng số'
+      };
+    }, 'Bảng số có quy luật');
+
+    add('quy-luat', 'quy-luat-o-vuong', 4, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const base = [[8, 1, 6], [3, 5, 7], [4, 9, 2]];
+      const k = randInt(tier === 'hard' ? 3 : 1, tier === 'hard' ? 20 : 9);
+      const grid = base.map(r => r.map(v => v + k));
+      const total = 15 + 3 * k;
+      const hide = [randInt(0, 2), randInt(0, 2)];
+      const ans = grid[hide[0]][hide[1]];
+      const shown = grid.map((r, ri) => r.map((v, ci) => (ri === hide[0] && ci === hide[1]) ? ' ?' : String(v).padStart(2, ' ')).join('   ')).join('\n');
+      return {
+        text: `Trong bảng 3 × 3 dưới đây, mỗi hàng, mỗi cột và mỗi đường chéo đều có cùng một tổng. Tìm số còn thiếu ở dấu ?:\n${shown}`,
+        answer: String(ans),
+        hint: 'Trước hết hãy tìm tổng chung của mỗi hàng (hoặc cột, đường chéo) bằng một hàng đã có đủ ba số.',
+        explain: `Một hàng đủ ba số có tổng ${total}. Ô còn thiếu = ${total} trừ đi tổng hai ô đã biết cùng hàng (hoặc cùng cột) với nó = ${ans}.`,
+        steps: TD_STEPS.count,
+        skill: 'Ô vuông kỳ diệu'
+      };
+    }, 'Ô vuông kỳ diệu 3×3');
+
+    add('quy-luat', 'quy-luat-chu-cai', 3, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      let step = tier === 'easy' ? 2 : tier === 'hard' ? pick([3, 4, 5]) : pick([2, 3]);
+      let s;
+      if(Math.random() < 0.3 && tier !== 'easy'){
+        // dãy giảm
+        s = step * 4 + randInt(2, 10);
+        const seq = [0, 1, 2, 3].map(i => A[s - i * step]);
+        const ans = A[s - 4 * step];
+        return {
+          text: `Điền chữ cái tiếp theo: ${seq.join(', ')}, ...`,
+          answer: ans,
+          hint: 'Đổi mỗi chữ cái thành vị trí của nó trong bảng chữ cái A–Z (A là 1, B là 2, ...) rồi tìm quy luật.',
+          explain: `Theo thứ tự bảng chữ cái, các chữ cái lùi đều ${step} bước mỗi lần, nên chữ tiếp theo là ${ans}.`,
+          steps: TD_STEPS.pattern,
+          skill: 'Quy luật: chữ cái'
+        };
+      }
+      s = randInt(0, Math.min(8, 25 - 4 * step));
+      if(s + 4 * step > 25) s = Math.max(0, 25 - 4 * step);
+      const seq = [0, 1, 2, 3].map(i => A[s + i * step]);
+      const ans = A[s + 4 * step];
+      return {
+        text: `Điền chữ cái tiếp theo: ${seq.join(', ')}, ...`,
+        answer: ans,
+        hint: 'Đổi mỗi chữ cái thành vị trí của nó trong bảng chữ cái A–Z (A là 1, B là 2, ...) rồi tìm quy luật.',
+        explain: `Theo thứ tự bảng chữ cái, các chữ cái tiến đều ${step} bước mỗi lần (${seq.map(c => c + '=' + (A.indexOf(c) + 1)).join(', ')}), nên chữ tiếp theo là ${ans}.`,
+        steps: TD_STEPS.pattern,
+        skill: 'Quy luật: chữ cái'
+      };
+    }, 'Quy luật chữ cái');
+
+    // ===== NHÓM 2: SUY LUẬN LOGIC =====
+    const TD_DAYS = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+    add('suy-luan', 'suy-luan-thu', 1, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const i = randInt(0, 6);
+      let k, mode = 'next';
+      if(tier === 'easy'){ k = randInt(1, 3); mode = Math.random() < 0.5 ? 'next' : 'prev'; }
+      else if(tier === 'medium'){ k = randInt(4, Math.min(12, 4 + grade * 2)); mode = Math.random() < 0.6 ? 'next' : 'prev'; }
+      else {
+        const r = Math.random();
+        if(r < 0.4){ k = randInt(15, grade >= 4 ? 100 : 30); mode = 'next'; }
+        else if(r < 0.7){ k = randInt(15, grade >= 4 ? 100 : 30); mode = 'prev'; }
+        else mode = 'date';
+      }
+      if(mode === 'date'){
+        const day = randInt(1, 10), m = randInt(1, 10), delta = randInt(4, 20);
+        const ansIdx = (i + delta) % 7;
+        return {
+          text: `Ngày ${day} tháng ${m} là ${TD_DAYS[i]}. Hỏi ngày ${day + delta} tháng ${m} đó là thứ mấy?`,
+          answer: TD_DAYS[ansIdx],
+          hint: 'Mỗi tuần có bảy ngày. Hãy tìm số ngày dư ra khi chia khoảng cách giữa hai ngày cho 7 rồi đếm tiếp từ ngày đã cho.',
+          explain: `Từ ngày ${day} đến ngày ${day + delta} là ${delta} ngày. ${delta} chia 7 dư ${delta % 7}, nên tiến thêm ${delta % 7} ngày từ ${TD_DAYS[i]} ta được ${TD_DAYS[ansIdx]}.`,
+          steps: ['Một tuần có bảy ngày nên hãy tìm số ngày dư ra sau khi chia khoảng cách cho bảy.', 'Bắt đầu từ ngày đã cho, đếm tiếp (hoặc lùi lại) đúng số ngày dư đó.', 'Nếu đếm vượt quá bảy ngày thì quay vòng lại từ đầu tuần.', 'Ghi tên ngày bằng chữ và kiểm tra lại bằng cách đếm trên tờ lịch.'],
+          skill: 'Suy luận ngày trong tuần'
+        };
+      }
+      const r = k % 7;
+      const ansIdx = mode === 'next' ? (i + r) % 7 : (i - r + 7) % 7;
+      return {
+        text: `Hôm nay là ${TD_DAYS[i]}. Hỏi ${k} ngày ${mode === 'next' ? 'nữa' : 'trước'} là thứ mấy?`,
+        answer: TD_DAYS[ansIdx],
+        hint: 'Mỗi tuần có bảy ngày nên hãy tìm số ngày dư ra khi chia cho 7, rồi đếm tiếp hoặc lùi lại từ ngày hôm nay.',
+        explain: `${k} chia 7 dư ${r}, nên chỉ cần ${mode === 'next' ? 'tiến' : 'lùi'} ${r} ngày từ ${TD_DAYS[i]}. Kết quả là ${TD_DAYS[ansIdx]}.`,
+        steps: ['Một tuần có bảy ngày nên hãy tìm số ngày dư ra sau khi chia cho bảy.', 'Bắt đầu từ ngày hôm nay, đếm tiếp (hoặc lùi lại) đúng số ngày dư đó.', 'Nếu đếm vượt quá bảy ngày thì quay vòng lại từ đầu tuần.', 'Ghi tên ngày bằng chữ và kiểm tra lại bằng cách đếm trên ngón tay.'],
+        skill: 'Suy luận ngày trong tuần'
+      };
+    }, 'Ngày trong tuần');
+
+    const TD_CMP = [
+      { more: 'cao hơn', most: 'cao nhất', least: 'thấp nhất' },
+      { more: 'chạy nhanh hơn', most: 'chạy nhanh nhất', least: 'chạy chậm nhất' },
+      { more: 'nặng hơn', most: 'nặng nhất', least: 'nhẹ nhất' },
+      { more: 'nhiều kẹo hơn', most: 'nhiều kẹo nhất', least: 'ít kẹo nhất' },
+      { more: 'đến sớm hơn', most: 'đến sớm nhất', least: 'đến muộn nhất' },
+      { more: 'học giỏi hơn', most: 'giỏi nhất', least: 'kém nhất' }
+    ];
+    add('suy-luan', 'suy-luan-xep', 1, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const people = sample(NAMES, tier === 'hard' ? 4 : 3);
+      const c = pick(TD_CMP);
+      // xếp từ "nhất" đến "kém nhất": p[0] > p[1] > p[2] (> p[3])
+      const clues = [];
+      for(let i = 0; i < people.length - 1; i++) clues.push(`${people[i]} ${c.more} ${people[i + 1]}.`);
+      const askMost = Math.random() < 0.5;
+      const ans = askMost ? people[0] : people[people.length - 1];
+      return {
+        text: `${clues.join(' ')}\nHỏi ai ${askMost ? c.most : c.least}?`,
+        answer: ans,
+        hint: 'Tóm tắt mỗi câu thành một mũi tên theo chiều "hơn – kém" rồi xếp các bạn thành một hàng từ trên xuống dưới.',
+        explain: `Xếp theo chiều ${c.more} thành một hàng: ${people.join(' → ')}. Người ${askMost ? c.most : c.least} là ${ans}.`,
+        steps: ['Tóm tắt mỗi câu thành một mũi tên: người đứng trước hơn người đứng sau.', 'Xếp các mũi tên thành một hàng từ hơn nhất đến kém nhất.', 'Đọc câu hỏi xem cần tìm người đứng đầu hay đứng cuối hàng.', 'Thử lại bằng cách kiểm tra từng câu gợi ý trên hàng vừa xếp.'],
+        skill: 'So sánh – sắp thứ tự'
+      };
+    }, 'So sánh thứ tự');
+
+    add('suy-luan', 'suy-luan-tuoi', 2, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const p = pick(NAMES);
+      const variant = tier === 'easy' ? 'after' : tier === 'medium' ? pick(['after', 'diff']) : pick(['diff', 'double']);
+      if(variant === 'double' && grade < 4) variant = 'diff';
+      if(variant === 'after'){
+        const child = randInt(5, 9), d = randInt(22, 34), k = randInt(2, 6);
+        const ans = child + d + k;
+        return {
+          text: `Năm nay ${p} ${child} tuổi, mẹ hơn ${p} ${d} tuổi. Hỏi ${k} năm nữa mẹ bao nhiêu tuổi?`,
+          answer: String(ans),
+          hint: 'Tính tuổi mẹ năm nay trước, rồi mới cộng thêm số năm ở tương lai.',
+          explain: `Tuổi mẹ năm nay: ${child} + ${d} = ${child + d} tuổi. ${k} năm nữa mẹ có: ${child + d} + ${k} = ${ans} tuổi.`,
+          steps: ['Đọc kỹ xem đề cho tuổi hiện tại hay tuổi trong tương lai.', 'Tính tuổi người cần tìm ở hiện tại trước (nếu đề chưa cho).', 'Cộng thêm số năm nếu hỏi tương lai, trừ đi nếu hỏi quá khứ.', 'Thử lại bằng cách lấy tuổi vừa tìm trừ ngược lại xem có khớp đề bài không.'],
+          skill: 'Toán tuổi'
+        };
+      }
+      if(variant === 'double'){
+        // Mẹ phải lớn hơn con ít nhất 20 tuổi cho hợp lý: mẹ = 2 × con + k (sau k năm thì mẹ gấp đôi con).
+        const child = randInt(5, 9), k = randInt(20 - child, 28 - child), mom = child * 2 + k;
+        return {
+          text: `Hiện nay con ${child} tuổi, mẹ ${mom} tuổi. Hỏi sau bao nhiêu năm nữa tuổi mẹ gấp đôi tuổi con?`,
+          answer: String(k + 0),
+          hint: 'Mỗi năm cả mẹ và con đều thêm một tuổi nên mẹ vẫn hơn con số tuổi không đổi. Khi tuổi mẹ gấp đôi tuổi con thì tuổi mẹ hơn con đúng bằng tuổi con lúc đó.',
+          explain: `Mẹ hơn con: ${mom} - ${child} = ${mom - child} tuổi. Khi tuổi mẹ gấp đôi tuổi con thì tuổi con bằng hiệu số tuổi: ${mom - child} tuổi. Vậy cần thêm: ${mom - child} - ${child} = ${k} năm.`,
+          steps: ['Nhớ rằng hiệu số tuổi giữa hai người không thay đổi theo thời gian.', 'Khi tuổi mẹ gấp đôi tuổi con thì tuổi mẹ hơn con đúng bằng tuổi con lúc đó.', 'Lấy hiệu số tuổi chia đôi để tìm tuổi con lúc đó (hoặc so sánh với tuổi con hiện nay).', 'Lấy tuổi con lúc đó trừ tuổi con hiện nay để biết còn bao nhiêu năm nữa.'],
+          skill: 'Toán tuổi'
+        };
+      }
+      const mom = randInt(30, 40), child = randInt(5, 9), d = mom - child, k = randInt(2, 10);
+      return {
+        text: `Hiện nay mẹ ${mom} tuổi, con ${child} tuổi. Hỏi ${k} năm nữa mẹ hơn con bao nhiêu tuổi?`,
+        answer: String(d),
+        hint: 'Thử tính tuổi mỗi người sau vài năm rồi lấy hiệu. Em thấy hiệu đó thay đổi thế nào?',
+        explain: `Sau ${k} năm: mẹ ${mom + k} tuổi, con ${child + k} tuổi. Hiệu: ${mom + k} - ${child + k} = ${mom} - ${child} = ${d} tuổi. Hiệu số tuổi luôn không đổi.`,
+        steps: ['Đọc kỹ xem đề hỏi tổng, hiệu hay tuổi của một người sau vài năm.', 'Nếu hỏi hiệu số tuổi: nhớ rằng mỗi năm mỗi người đều thêm một tuổi nên hiệu không đổi.', 'Nếu hỏi tuổi một người: tính tuổi người đó sau khi thêm (hoặc bớt) số năm.', 'Thử lại bằng cách thay số năm vào và tính hiệu số tuổi.'],
+        skill: 'Toán tuổi'
+      };
+    }, 'Bài toán tuổi');
+
+    const TD_HOBBIES = ['bơi', 'vẽ', 'đá bóng', 'hát', 'đọc sách', 'đàn', 'cờ vua', 'nhảy dây'];
+    add('suy-luan', 'suy-luan-mon', 1, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const people = sample(NAMES, 3);
+      const acts = sample(TD_HOBBIES, 3);
+      // p3 thích a3; p1 không thích a2  => p1 = a1, p2 = a2
+      const askWhoLikes = Math.random() < 0.5 ? 0 : 1; // a1 -> p1, a2 -> p2
+      const ans = askWhoLikes === 0 ? people[0] : people[1];
+      const targetAct = acts[askWhoLikes];
+      const extra = tier === 'hard' ? ` ${people[1]} không thích ${acts[2]}.` : '';
+      return {
+        text: `Ba bạn ${people.join(', ')} mỗi bạn thích đúng một hoạt động: ${acts.join(', ')}.\nBiết ${people[2]} thích ${acts[2]} và ${people[0]} không thích ${acts[1]}.${extra}\nHỏi bạn nào thích ${targetAct}?`,
+        answer: ans,
+        hint: 'Kẻ một bảng nhỏ: ba bạn là ba hàng, ba hoạt động là ba cột. Đánh dấu ✗ vào ô không thể rồi điền dần ô còn lại.',
+        explain: `${people[2]} đã thích ${acts[2]}. ${people[0]} không thích ${acts[1]} và cũng không thể thích ${acts[2]}, nên ${people[0]} thích ${acts[0]}. Còn lại ${people[1]} thích ${acts[1]}. Vậy bạn thích ${targetAct} là ${ans}.`,
+        steps: ['Kẻ bảng các bạn và các hoạt động để dễ theo dõi.', 'Điền ngay những ô đã biết từ câu nói trực tiếp.', 'Gạch dấu ✗ vào các ô không thể rồi loại dần cho tới khi mỗi bạn chỉ còn một hoạt động.', 'Đọc lại từng câu gợi ý để kiểm tra bảng vừa điền.'],
+        skill: 'Suy luận loại trừ'
+      };
+    }, 'Suy luận loại trừ');
+
+    add('suy-luan', 'suy-luan-nguoi-thua', 3, 5, (o) => {
+      const { tier } = tdCtx(o);
+      let variant, text, ans, explain;
+      const pair = () => { const a = randInt(tier === 'hard' ? 6 : 3, tier === 'hard' ? 12 : 8); const b = randInt(tier === 'hard' ? 5 : 2, tier === 'hard' ? 10 : 7); return [a, b]; };
+      if(tier === 'easy'){
+        const [r, b] = pair();
+        variant = pick(['red', 'same']);
+        if(variant === 'red'){
+          ans = b + 1;
+          text = `Trong hộp có ${r} quả bóng đỏ và ${b} quả bóng xanh. Không nhìn vào hộp, phải lấy ra ít nhất bao nhiêu quả bóng để chắc chắn có 1 quả bóng đỏ?`;
+          explain = `Xui nhất là lấy hết ${b} quả xanh trước. Lấy thêm 1 quả nữa thì chắc chắn là bóng đỏ. Vậy cần ${b} + 1 = ${ans} quả.`;
+        } else {
+          ans = 3;
+          text = `Trong hộp có ${r} quả bóng đỏ và ${b} quả bóng xanh. Không nhìn vào hộp, phải lấy ra ít nhất bao nhiêu quả bóng để chắc chắn có 2 quả cùng màu?`;
+          explain = `Chỉ có 2 màu. Xui nhất là 2 quả đầu khác màu nhau. Quả thứ 3 chắc chắn trùng màu với một trong hai quả đầu. Vậy cần ${ans} quả.`;
+        }
+      } else if(tier === 'medium'){
+        const [r, b] = pair();
+        variant = pick(['blue', 'three-same']);
+        if(variant === 'blue'){
+          ans = r + 1;
+          text = `Trong hộp có ${r} quả bóng đỏ và ${b} quả bóng xanh. Không nhìn vào hộp, phải lấy ra ít nhất bao nhiêu quả bóng để chắc chắn có 1 quả bóng xanh?`;
+          explain = `Xui nhất là lấy hết ${r} quả đỏ trước. Lấy thêm 1 quả nữa thì chắc chắn là bóng xanh. Vậy cần ${r} + 1 = ${ans} quả.`;
+        } else {
+          ans = 5;
+          text = `Trong hộp có bóng đỏ và bóng xanh (mỗi màu nhiều hơn 3 quả). Không nhìn vào hộp, phải lấy ra ít nhất bao nhiêu quả để chắc chắn có 3 quả cùng màu?`;
+          explain = `Xui nhất là lấy 2 đỏ và 2 xanh (4 quả) mà chưa có 3 quả cùng màu. Quả thứ 5 chắc chắn tạo nhóm 3 quả cùng màu. Vậy cần ${ans} quả.`;
+        }
+      } else {
+        ans = 7;
+        text = `Trong hộp có 5 quả bóng đỏ, 5 quả bóng xanh và 5 quả bóng vàng. Không nhìn vào hộp, phải lấy ra ít nhất bao nhiêu quả để chắc chắn có 3 quả cùng màu?`;
+        explain = `Xui nhất là mỗi màu lấy 2 quả: 2 + 2 + 2 = 6 quả mà vẫn chưa có 3 quả cùng màu. Quả thứ 7 chắc chắn cùng màu với một trong ba màu. Vậy cần ${ans} quả.`;
+      }
+      return {
+        text: text,
+        answer: String(ans),
+        hint: 'Hãy tưởng tượng điều xui nhất có thể xảy ra: em cứ bốc nhầm toàn loại không mong muốn. Sau đó cần thêm bao nhiêu quả nữa để không thể xui hơn?',
+        explain: explain,
+        steps: ['Tưởng tượng trường hợp xấu nhất: cứ bốc phải toàn loại không mong muốn.', 'Đếm xem nhiều nhất có thể bốc bao nhiêu quả mà vẫn chưa đạt yêu cầu.', 'Cộng thêm một quả nữa để chắc chắn phá vỡ trường hợp xấu nhất.', 'Kiểm tra lại: với số quả vừa tìm, mọi cách bốc đều phải thỏa yêu cầu.'],
+        skill: 'Nguyên lý trường hợp xấu nhất'
+      };
+    }, 'Trường hợp xấu nhất');
+
+    add('suy-luan', 'suy-luan-trong-so', 2, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const names = ['hộp lớn', 'hộp vừa', 'hộp nhỏ'];
+      const choose3 = () => {
+        const a = randInt(2, tier === 'hard' ? 5 : 4), b = randInt(2, tier === 'hard' ? 5 : 4), c = randInt(2, tier === 'hard' ? 4 : 3);
+        return [a, b, c];
+      };
+      const r = Math.random();
+      if(r < 0.4){
+        const [a, b] = [randInt(2, 4), randInt(2, 4)];
+        const ans = a * b;
+        return {
+          text: `Một hộp lớn đựng vừa đúng ${a} hộp vừa. Một hộp vừa đựng vừa đúng ${b} hộp nhỏ. Hỏi một hộp lớn đựng được bằng mấy hộp nhỏ?`,
+          answer: String(ans),
+          hint: 'Mỗi hộp vừa chứa được bao nhiêu hộp nhỏ? Có tất cả bao nhiêu hộp vừa trong hộp lớn?',
+          explain: `Mỗi hộp vừa chứa ${b} hộp nhỏ, mà hộp lớn chứa ${a} hộp vừa, nên hộp lớn chứa ${a} × ${b} = ${ans} hộp nhỏ.`,
+          steps: ['Vẽ sơ đồ ba loại hộp từ lớn đến nhỏ, mỗi mũi tên ghi số hộp nhỏ hơn chứa trong một hộp lớn hơn.', 'Bắt đầu từ loại nhỏ nhất, tính dần lên loại lớn hơn bằng cách nhân.', 'Nếu đề cho biết tổng và hỏi ngược thì dùng phép chia.', 'Thử lại bằng cách đi từ loại lớn xuống loại nhỏ xem có khớp đề bài không.'],
+          skill: 'So sánh gián tiếp'
+        };
+      }
+      if(r < 0.72 || grade < 4){
+        const [a, b, c] = choose3();
+        const ans = a * b * c;
+        return {
+          text: `Một túi lớn đựng vừa đúng ${a} túi vừa. Một túi vừa đựng vừa đúng ${b} túi nhỏ. Một túi nhỏ đựng vừa đúng ${c} túi siêu nhỏ. Hỏi một túi lớn đựng được bằng mấy túi siêu nhỏ?`,
+          answer: String(ans),
+          hint: 'Tính từ túi nhỏ nhất trở lên: một túi vừa đựng bao nhiêu túi siêu nhỏ? Rồi một túi lớn thì sao?',
+          explain: `Một túi vừa = ${b} × ${c} = ${b * c} túi siêu nhỏ. Một túi lớn = ${a} × ${b * c} = ${ans} túi siêu nhỏ.`,
+          steps: ['Vẽ sơ đồ các loại túi từ lớn đến nhỏ, mỗi mũi tên ghi số túi nhỏ hơn nằm trong một túi lớn hơn.', 'Bắt đầu từ loại nhỏ nhất, tính dần lên loại lớn hơn bằng cách nhân.', 'Nếu đề cho biết tổng và hỏi ngược thì dùng phép chia.', 'Thử lại bằng cách đi từ loại lớn xuống loại nhỏ xem có khớp đề bài không.'],
+          skill: 'So sánh gián tiếp'
+        };
+      }
+      // hard: phép chia ngược
+      const smallPerMid = randInt(2, 5), mids = randInt(2, 5), total = smallPerMid * mids;
+      return {
+        text: `Một hộp lớn đựng được ${total} hộp nhỏ. Một hộp vừa đựng được ${smallPerMid} hộp nhỏ. Hỏi một hộp lớn đựng được bằng mấy hộp vừa?`,
+        answer: String(mids),
+        hint: 'Em hãy chia đều số hộp nhỏ trong hộp lớn thành từng nhóm, mỗi nhóm đúng bằng số hộp nhỏ mà một hộp vừa chứa được.',
+        explain: `Mỗi hộp vừa chứa ${smallPerMid} hộp nhỏ. Hộp lớn chứa ${total} hộp nhỏ nên chứa được: ${total} : ${smallPerMid} = ${mids} hộp vừa.`,
+        steps: ['Vẽ sơ đồ các loại hộp từ lớn đến nhỏ, mỗi mũi tên ghi số hộp nhỏ hơn nằm trong một hộp lớn hơn.', 'Bắt đầu từ loại nhỏ nhất, tính dần lên loại lớn hơn bằng cách nhân.', 'Nếu đề cho biết tổng và hỏi ngược thì dùng phép chia.', 'Thử lại bằng cách đi từ loại lớn xuống loại nhỏ xem có khớp đề bài không.'],
+        skill: 'So sánh gián tiếp'
+      };
+    }, 'So sánh gián tiếp');
+
+    add('suy-luan', 'suy-luan-hang', 1, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const p = pick(NAMES), q = pick(NAMES.filter(n => n !== p));
+      const n = tier === 'easy' ? randInt(5, 10) : tier === 'medium' ? randInt(8, 16) : randInt(12, 25);
+      const variant = tier === 'easy' ? 'from-end' : tier === 'medium' ? pick(['from-end', 'between']) : pick(['from-end', 'between', 'between']);
+      if(variant === 'between'){
+        const k1 = randInt(1, n - 3), k2 = randInt(k1 + 2, Math.min(n, k1 + 7));
+        const ans = k2 - k1 - 1;
+        return {
+          text: `Trong hàng có ${n} bạn xếp thành một hàng dọc. ${p} đứng thứ ${k1} từ đầu hàng, ${q} đứng thứ ${k2} từ đầu hàng. Hỏi giữa ${p} và ${q} có bao nhiêu bạn?`,
+          answer: String(ans),
+          hint: 'Vẽ hàng bạn thành các ô vuông rồi đánh số thứ tự từ đầu hàng. Đánh dấu vị trí của hai bạn rồi đếm các ô nằm giữa.',
+          explain: `${p} ở vị trí ${k1}, ${q} ở vị trí ${k2}. Các bạn nằm giữa là các vị trí từ ${k1 + 1} đến ${k2 - 1}: có ${k2} - ${k1} - 1 = ${ans} bạn.`,
+          steps: ['Vẽ hàng bạn thành các ô vuông và đánh số thứ tự từ đầu hàng.', 'Đánh dấu vị trí của những bạn được nhắc tới.', 'Nếu hỏi vị trí từ cuối hàng: lấy tổng số bạn trừ vị trí từ đầu rồi cộng thêm một.', 'Nếu hỏi số bạn ở giữa: đếm các ô nằm giữa hai vị trí đã đánh dấu.', 'Đếm lại trực tiếp trên sơ đồ để kiểm tra.'],
+          skill: 'Thứ tự trong hàng'
+        };
+      }
+      let k = randInt(1, n);
+      if(tier !== 'easy' && k === 1) k = 2;
+      const ans = n - k + 1;
+      return {
+        text: `Trong hàng có ${n} bạn xếp thành một hàng dọc. ${p} đứng thứ ${k} từ đầu hàng. Hỏi ${p} đứng thứ mấy từ cuối hàng?`,
+        answer: String(ans),
+        hint: 'Vẽ hàng bạn thành các ô vuông rồi đánh số thứ tự từ đầu hàng. Đếm xem từ chỗ bạn ấy đến cuối hàng còn những vị trí nào.',
+        explain: `Từ đầu đến ${p} có ${k} bạn (tính cả ${p}). Còn lại sau ${p}: ${n} - ${k} = ${n - k} bạn. Tính cả ${p} thì từ cuối hàng đếm lên ${p} đứng thứ ${n - k} + 1 = ${ans}.`,
+        steps: ['Vẽ hàng bạn thành các ô vuông và đánh số thứ tự từ đầu hàng.', 'Đánh dấu vị trí của những bạn được nhắc tới.', 'Nếu hỏi vị trí từ cuối hàng: lấy tổng số bạn trừ vị trí từ đầu rồi cộng thêm một.', 'Nếu hỏi số bạn ở giữa: đếm các ô nằm giữa hai vị trí đã đánh dấu.', 'Đếm lại trực tiếp trên sơ đồ để kiểm tra.'],
+        skill: 'Thứ tự trong hàng'
+      };
+    }, 'Thứ tự trong hàng');
+
+    add('suy-luan', 'suy-luan-dung-sai', 2, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const people = sample(NAMES, 3);
+      // vai trò: top (nhiều nhất), mid, low (ít nhất)
+      const low = randInt(2, 4), mid = low + randInt(2, 4), top = mid + randInt(2, 5);
+      const role = { top: people[0], mid: people[1], low: people[2] };
+      const nums = {}; nums[role.top] = top; nums[role.mid] = mid; nums[role.low] = low;
+      const shown = people.map(n => `${n} có ${nums[n]} cái kẹo`).join('; ');
+      let stmts, askTrue, ans, explain;
+      const scen = tier === 'easy' ? 0 : pick([0, 1, 2]);
+      if(scen === 0){
+        stmts = [
+          `${role.top} nói: "${'Tôi có nhiều kẹo nhất.'}"`,
+          `${role.mid} nói: "Tôi có nhiều kẹo hơn ${role.top}."`,
+          `${role.low} nói: "Tôi có ít kẹo hơn ${role.mid}."`
+        ];
+        askTrue = false; ans = role.mid;
+        explain = `${role.top} có ${top} kẹo (nhiều nhất) nên nói đúng. ${role.mid} có ${mid} kẹo, ít hơn ${role.top} nên nói sai. ${role.low} có ${low} kẹo, ít hơn ${role.mid} nên nói đúng. Vậy bạn nói sai là ${role.mid}.`;
+      } else if(scen === 1){
+        stmts = [
+          `${role.top} nói: "Tôi có nhiều kẹo hơn ${role.low}."`,
+          `${role.mid} nói: "Tôi có ít kẹo hơn ${role.top} và nhiều hơn ${role.low}."`,
+          `${role.low} nói: "Tôi có nhiều kẹo hơn ${role.mid}."`
+        ];
+        askTrue = false; ans = role.low;
+        explain = `${role.top} (${top}) nhiều hơn ${role.low} (${low}): đúng. ${role.mid} (${mid}) ít hơn ${role.top} và nhiều hơn ${role.low}: đúng. ${role.low} (${low}) không thể nhiều hơn ${role.mid} (${mid}): sai. Vậy bạn nói sai là ${role.low}.`;
+      } else {
+        stmts = [
+          `${role.top} nói: "Tôi có ít kẹo nhất."`,
+          `${role.mid} nói: "Tôi có nhiều kẹo hơn ${role.top}."`,
+          `${role.low} nói: "Tôi có ít kẹo hơn ${role.top}."`
+        ];
+        askTrue = true; ans = role.low;
+        explain = `${role.top} có ${top} kẹo, nhiều nhất nên câu "ít kẹo nhất" sai. ${role.mid} có ${mid}, ít hơn ${role.top} nên nói nhiều hơn là sai. ${role.low} có ${low}, ít hơn ${role.top} nên nói đúng. Vậy bạn nói đúng là ${role.low}.`;
+      }
+      const ordered = shuffle(stmts);
+      return {
+        text: `Ba bạn có số kẹo: ${shown}.\n${ordered.join('\n')}\nHỏi bạn nào nói ${askTrue ? 'đúng' : 'sai'}?`,
+        answer: ans,
+        hint: 'Ghi số kẹo của từng bạn ra nháp rồi đọc từng câu nói, đánh dấu Đ (đúng) hoặc S (sai) vào bên cạnh.',
+        explain: explain,
+        steps: ['Ghi số kẹo của từng bạn ra nháp theo thứ tự từ nhiều đến ít.', 'Đọc từng câu nói và so sánh với số kẹo thật, đánh dấu đúng hay sai.', 'Đếm xem có mấy câu đúng, mấy câu sai để trả lời đúng câu hỏi.', 'Kiểm tra lại câu nói của bạn được chọn xem có thật sự đúng hoặc sai như yêu cầu không.'],
+        skill: 'Suy luận đúng – sai'
+      };
+    }, 'Ai nói đúng – sai');
+
+    add('suy-luan', 'suy-luan-dieu-kien', 3, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const rules = [
+        { rule: 'hễ trời mưa thì cầu vồng xuất hiện', a: 'trời mưa', b: 'cầu vồng xuất hiện', notA: 'trời không mưa', notB: 'cầu vồng không xuất hiện' },
+        { rule: 'hễ An thức dậy sớm thì An kịp chuyến xe buýt', a: 'An thức dậy sớm', b: 'An kịp chuyến xe buýt', notA: 'An không thức dậy sớm', notB: 'An không kịp chuyến xe buýt' },
+        { rule: 'hễ đèn đỏ thì mọi xe phải dừng lại', a: 'đèn đỏ', b: 'mọi xe phải dừng lại', notB: 'mọi xe không dừng lại', notA: 'đèn không đỏ' },
+        { rule: 'hễ cây được tưới đủ nước thì cây xanh tốt', a: 'cây được tưới đủ nước', b: 'cây xanh tốt', notA: 'cây không được tưới đủ nước', notB: 'cây không xanh tốt' },
+        { rule: 'hễ trời lạnh dưới 10 độ thì nước trong xô đóng băng', a: 'trời lạnh dưới 10 độ', b: 'nước trong xô đóng băng', notA: 'trời không lạnh dưới 10 độ', notB: 'nước trong xô không đóng băng' }
+      ];
+      const r = pick(rules);
+      const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+      // Ba kiểu suy luận: khẳng định tiền đề (Có), phủ định kết quả (Không), và trường hợp không đủ dữ kiện (Chưa đủ để biết).
+      const mode = pick(['affirm', 'affirm', 'tollens', 'tollens', 'unknown']);
+      let text, ans, explain;
+      if(mode === 'affirm'){
+        ans = 'Có';
+        text = `Biết rằng ${r.rule}. Hôm nay ${r.a}.\nHỏi điều sau có đúng không: "${cap(r.b)}"?`;
+        explain = `Đề cho "${r.a}" đã xảy ra. Theo quy tắc "${r.rule}", hễ có "${r.a}" thì chắc chắn có "${r.b}". Vậy câu trả lời là Có.`;
+      } else if(mode === 'tollens'){
+        ans = 'Không';
+        text = `Biết rằng ${r.rule}. Hôm nay ${r.notB}.\nHỏi điều sau có đúng không: "${cap(r.a)}"?`;
+        explain = `Đề cho biết "${r.notB}" (tức là "${r.b}" không xảy ra). Nếu "${r.a}" xảy ra thì theo quy tắc "${r.b}" phải xảy ra, mâu thuẫn. Vậy "${r.a}" không xảy ra, câu trả lời là Không.`;
+      } else {
+        ans = 'Chưa đủ để biết';
+        if(Math.random() < 0.5){
+          text = `Biết rằng ${r.rule}. Hôm nay ${r.b}.\nHỏi điều sau có đúng không: "${cap(r.a)}"?`;
+          explain = `Đề cho biết "${r.b}" xảy ra. Quy tắc "${r.rule}" chỉ nói rằng có "${r.a}" thì chắc chắn có "${r.b}", chứ không nói "${r.b}" chỉ xảy ra khi có "${r.a}". Vậy "${r.a}" có thể xảy ra, cũng có thể không – chưa đủ để biết.`;
+        } else {
+          text = `Biết rằng ${r.rule}. Hôm nay ${r.notA}.\nHỏi điều sau có đúng không: "${cap(r.b)}"?`;
+          explain = `Đề cho biết "${r.notA}" (tức là "${r.a}" không xảy ra). Quy tắc "${r.rule}" không nói gì về trường hợp "${r.a}" không xảy ra: "${r.b}" vẫn có thể xảy ra hoặc không. Vậy chưa đủ để biết.`;
+        }
+      }
+      const q = tdMcq(text, ['Có', 'Không', 'Chưa đủ để biết'], 0, '');
+      // tdMcq xếp đáp án đúng vào vị trí đã trộn — dò lại đúng chữ cái của phương án.
+      let letter = '';
+      q.text.split('\n').forEach(l => { const m = l.match(/^([A-C])\.\s+(.+)$/); if(m && m[2] === ans) letter = m[1]; });
+      q.answer = letter + '. ' + ans;
+      q.explain = explain;
+      q.hint = mode === 'affirm'
+        ? 'Gạch dưới vế "hễ" và vế "thì" của quy tắc. Xem hôm nay đề cho điều gì đã xảy ra rồi đối chiếu với quy tắc.'
+        : mode === 'tollens'
+          ? 'Đọc kỹ quy tắc "hễ ... thì ...". Hãy thử đặt ngược lại: nếu điều ở vế "thì" không xảy ra thì điều ở vế "hễ" có thể xảy ra được không?'
+          : 'Cẩn thận: quy tắc chỉ nói "hễ có A thì có B", không nói "chỉ cần có B thì chắc chắn có A". Hãy tự hỏi: có cách nào khác cũng làm B xảy ra không, hoặc khi A không xảy ra thì B có thể xảy ra không?';
+      q.steps = ['Viết quy tắc thành dạng: nếu A xảy ra thì B xảy ra.', 'Xem đề cho biết A hay B (hoặc điều ngược lại của chúng).', 'Nếu A xảy ra thì chắc chắn B xảy ra; nếu B không xảy ra thì A cũng không thể xảy ra.', 'Còn các trường hợp khác (B xảy ra, hoặc A không xảy ra) thì chưa thể kết luận điều gì.', 'Đối chiếu với câu hỏi để chọn Có, Không hoặc Chưa đủ để biết.'];
+      q.skill = 'Suy luận nếu – thì';
+      q.strict = true;
+      return q;
+    }, 'Suy luận nếu – thì');
+
+    // ===== NHÓM 3: TOÁN TƯ DUY =====
+    add('toan-tu-duy', 'toan-nguoc', 1, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const p = pick(NAMES);
+      const r = Math.random();
+      // Dạng 1: x + a - b = c  (cộng rồi trừ)
+      if(grade <= 2 || (grade === 3 && tier === 'easy') || r < 0.3){
+        const x = randInt(2, 15), a = randInt(2, 12), b = randInt(1, 9);
+        const c = x + a - b;
+        if(c <= 0) return null;
+        return {
+          text: `${p} nghĩ ra một số. Lấy số đó cộng với ${a} rồi trừ đi ${b} thì được ${c}. Hỏi ${p} đã nghĩ ra số nào?`,
+          answer: String(x),
+          hint: 'Đi ngược lại các phép tính theo thứ tự ngược lại: phép trừ đổi thành phép cộng, phép cộng đổi thành phép trừ.',
+          explain: `Gọi số cần tìm là x. Ta có: x + ${a} - ${b} = ${c}. Đi ngược: x = ${c} + ${b} - ${a} = ${x}. Thử lại: ${x} + ${a} - ${b} = ${c}.`,
+          steps: TD_STEPS.reverse,
+          skill: 'Tính ngược'
+        };
+      }
+      // Dạng 2: (x + a) × b = c  hoặc  x × a + b = c
+      if(r < 0.65){
+        const a = randInt(2, 9), k = randInt(2, tier === 'hard' ? 5 : 4), b = randInt(2, 15);
+        const c = (a + k) * b;
+        return {
+          text: `${p} nghĩ ra một số. Lấy số đó cộng với ${a} rồi nhân tất cả với ${b} thì được ${c}. Hỏi ${p} đã nghĩ ra số nào?`,
+          answer: String(k),
+          hint: 'Trong phép tính cuối cùng, cả tổng (số cần tìm cộng a) bị nhân với b để ra c. Vậy trước hết phải làm ngược phép nhân đó.',
+          explain: `Gọi số cần tìm là x. Ta có: (x + ${a}) × ${b} = ${c}. Trước hết: x + ${a} = ${c} : ${b} = ${a + k}. Vậy x = ${a + k} - ${a} = ${k}. Thử lại: (${k} + ${a}) × ${b} = ${c}.`,
+          steps: TD_STEPS.reverse,
+          skill: 'Tính ngược'
+        };
+      }
+      // Dạng 3: x × a - b = c
+      const x = randInt(2, tier === 'hard' ? 12 : 9), a = randInt(2, tier === 'hard' ? 6 : 4), b = randInt(1, 12);
+      const c = x * a - b;
+      if(c <= 0) return null;
+      return {
+        text: `${p} nghĩ ra một số. Lấy số đó nhân với ${a} rồi trừ đi ${b} thì được ${c}. Hỏi ${p} đã nghĩ ra số nào?`,
+        answer: String(x),
+        hint: 'Làm ngược từ kết quả: trừ đi b thì trước đó phải là bao nhiêu? Từ đó tìm số ban đầu bằng cách làm ngược phép nhân.',
+        explain: `Gọi số cần tìm là x. Ta có: x × ${a} - ${b} = ${c}. Trước hết: x × ${a} = ${c} + ${b} = ${x * a}. Vậy x = ${x * a} : ${a} = ${x}. Thử lại: ${x} × ${a} - ${b} = ${c}.`,
+        steps: TD_STEPS.reverse,
+        skill: 'Tính ngược'
+      };
+    }, 'Bài toán tính ngược');
+
+    add('toan-tu-duy', 'toan-tong-hieu', 2, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const small = randInt(3, tier === 'hard' ? 60 : 30);
+      const d = randInt(2, tier === 'hard' ? 30 : 12);
+      const big = small + d, total = small + big;
+      const askBig = Math.random() < 0.5;
+      return {
+        text: `Tổng của hai số là ${total}. Số thứ nhất hơn số thứ hai ${d} đơn vị. Tìm số thứ ${askBig ? 'nhất' : 'hai'}.`,
+        answer: String(askBig ? big : small),
+        hint: 'Hãy vẽ sơ đồ đoạn thẳng: số thứ hai là một đoạn, số thứ nhất dài hơn một đoạn bằng phần hơn. Nếu bớt phần hơn đi thì hai số bằng nhau.',
+        explain: `Nếu bớt của số thứ nhất phần hơn ${d} đơn vị thì hai số bằng nhau và tổng mới là ${total} - ${d} = ${2 * small}. Vậy số thứ hai là ${2 * small} : 2 = ${small}; số thứ nhất là ${small} + ${d} = ${big}.`,
+        steps: ['Vẽ sơ đồ đoạn thẳng biểu diễn hai số, số lớn hơn dài hơn số bé đúng phần hơn đã cho.', 'Tưởng tượng bớt phần hơn đi để hai số bằng nhau, rồi tính tổng mới.', 'Chia đôi tổng mới để được số bé.', 'Cộng phần hơn vào số bé để được số lớn. Thử lại bằng cách cộng hai số xem có đúng tổng đề cho không.'],
+        skill: 'Tổng – hiệu ẩn'
+      };
+    }, 'Tổng và hiệu (ẩn)');
+
+    add('toan-tu-duy', 'toan-gia-su', 3, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const H = randInt(tier === 'hard' ? 12 : 8, tier === 'hard' ? 24 : 14);
+      const four = randInt(1, H - 1);
+      const legs = 2 * H + 2 * four;
+      const ctx = pick(['ga', 'xe']);
+      let text, explain, ask4;
+      if(ctx === 'ga'){
+        ask4 = Math.random() < 0.5;
+        text = `Trang trại có gà và thỏ, tất cả ${H} con và đếm được ${legs} cái chân. Hỏi có bao nhiêu con ${ask4 ? 'thỏ' : 'gà'}?`;
+        explain = `Giả sử tất cả ${H} con đều là gà (2 chân) thì có ${H} × 2 = ${2 * H} chân. Thừa ra ${legs} - ${2 * H} = ${2 * four} chân, mỗi con thỏ hơn gà 2 chân nên có ${2 * four} : 2 = ${four} con thỏ. Số gà là ${H} - ${four} = ${H - four} con.`;
+      } else {
+        ask4 = Math.random() < 0.5;
+        text = `Bãi xe có xe đạp (2 bánh) và ô tô (4 bánh), tất cả ${H} xe và ${legs} bánh. Hỏi có bao nhiêu ${ask4 ? 'ô tô' : 'xe đạp'}?`;
+        explain = `Giả sử tất cả ${H} xe đều là xe đạp (2 bánh) thì có ${H} × 2 = ${2 * H} bánh. Thừa ra ${legs} - ${2 * H} = ${2 * four} bánh, mỗi ô tô hơn xe đạp 2 bánh nên có ${2 * four} : 2 = ${four} ô tô. Số xe đạp là ${H} - ${four} = ${H - four} xe.`;
+      }
+      return {
+        text: text,
+        answer: String(ask4 ? four : H - four),
+        hint: 'Hãy giả sử tất cả đều là loại ít chân/ít bánh hơn. Tính xem khi đó có bao nhiêu chân (bánh), so với đề bài thừa ra bao nhiêu. Mỗi đối tượng nhiều hơn 2 chân/bánh, vậy thừa ra đó là do mấy đối tượng?',
+        explain: explain,
+        steps: TD_STEPS.assumption,
+        skill: 'Giả thiết tạm'
+      };
+    }, 'Giả thiết tạm (gà – thỏ)');
+
+    add('toan-tu-duy', 'toan-chia-tui', 2, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const per = randInt(2, grade <= 2 ? 4 : tier === 'hard' ? 9 : 6);
+      const bags = randInt(3, tier === 'hard' ? 12 : 7);
+      const rem = Math.random() < 0.75 ? randInt(1, per - 1) : 0;
+      const N = per * bags + rem;
+      const ans = rem === 0 ? bags : bags + 1;
+      return {
+        text: `Có ${N} cái kẹo, xếp vào các túi, mỗi túi ${per} cái. Hỏi cần ít nhất bao nhiêu túi để đựng hết số kẹo đó?`,
+        answer: String(ans),
+        hint: 'Trước hết hãy chia xem được bao nhiêu túi đầy và còn thừa bao nhiêu kẹo. Phần kẹo thừa dù ít cũng phải đựng vào một túi nữa.',
+        explain: rem === 0
+          ? `Ta có ${N} : ${per} = ${bags}, không dư. Vậy cần đúng ${bags} túi.`
+          : `Ta có ${N} : ${per} = ${bags} dư ${rem}. ${bags} túi đầy chỉ đựng được ${per * bags} cái, còn thừa ${rem} cái cần thêm 1 túi nữa. Vậy cần ${bags} + 1 = ${ans} túi.`,
+        steps: ['Lấy tổng số kẹo chia cho số kẹo của một túi.', 'Xem kết quả chia được bao nhiêu túi đầy và còn dư bao nhiêu cái.', 'Nếu còn dư thì phần dư cũng cần thêm một túi.', 'Thử lại: số túi tìm được nhân với số kẹo mỗi túi phải đủ chứa hết số kẹo.'],
+        skill: 'Chia đều và phần dư'
+      };
+    }, 'Chia kẹo vào túi (chia có dư)');
+
+    add('toan-tu-duy', 'toan-trong-cay', 3, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const d = randInt(2, tier === 'hard' ? 8 : 5);
+      const gaps = randInt(4, tier === 'hard' ? 12 : 8);
+      const len = gaps * d;
+      const mode = tier === 'easy' ? 'both' : pick(tier === 'hard' ? ['both', 'one', 'two-sides'] : ['both', 'one']);
+      let ans, text, explain;
+      if(mode === 'both'){
+        ans = gaps + 1;
+        text = `Trên một đoạn đường dài ${len} mét, người ta trồng cây cách đều nhau ${d} mét, có trồng cây ở cả hai đầu đường. Hỏi trồng được bao nhiêu cây?`;
+        explain = `Đoạn đường chia thành ${len} : ${d} = ${gaps} khoảng. Trồng ở cả hai đầu nên số cây nhiều hơn số khoảng 1 cây: ${gaps} + 1 = ${ans} cây.`;
+      } else if(mode === 'one'){
+        ans = gaps;
+        text = `Trên một đoạn đường dài ${len} mét, người ta trồng cây cách đều nhau ${d} mét, chỉ trồng cây ở một đầu đường (đầu kia là cổng, không trồng). Hỏi trồng được bao nhiêu cây?`;
+        explain = `Đoạn đường chia thành ${len} : ${d} = ${gaps} khoảng. Mỗi cây đứng ở đầu một khoảng (không trồng ở đầu kia) nên số cây đúng bằng số khoảng: ${gaps} cây.`;
+      } else {
+        ans = 2 * (gaps + 1);
+        text = `Trên một con đường dài ${len} mét, người ta trồng cây cách đều nhau ${d} mét ở cả hai bên đường, và mỗi bên đều trồng ở cả hai đầu. Hỏi trồng được bao nhiêu cây?`;
+        explain = `Mỗi bên đường dài ${len} mét chia thành ${len} : ${d} = ${gaps} khoảng; trồng cả hai đầu nên mỗi bên có ${gaps} + 1 = ${gaps + 1} cây. Hai bên có tất cả ${gaps + 1} × 2 = ${ans} cây.`;
+      }
+      return {
+        text: text,
+        answer: String(ans),
+        hint: 'Hãy vẽ đoạn đường thành các khoảng cách đều nhau. Số khoảng chia khác với số cây: hãy tự hỏi trồng một đầu, hai đầu hay cả hai bên đường.',
+        explain: explain,
+        steps: ['Lấy độ dài đoạn đường chia cho khoảng cách giữa hai cây liền nhau để biết có bao nhiêu khoảng.', 'Xác định đề trồng cây ở một đầu, hai đầu hay cả hai bên đường.', 'Nếu trồng cả hai đầu thì số cây = số khoảng + 1; nếu một đầu thì số cây = số khoảng.', 'Nếu trồng cả hai bên đường thì tính một bên rồi nhân đôi. Thử lại bằng một đoạn đường ngắn hơn.'],
+        skill: 'Trồng cây – đếm khoảng'
+      };
+    }, 'Bài toán trồng cây');
+
+    add('toan-tu-duy', 'toan-cong-viec', 4, 5, (o) => {
+      const pairs = [[6, 3], [6, 6], [4, 4], [10, 10], [12, 4], [12, 6], [20, 5], [8, 8], [15, 10], [9, 18], [12, 12], [30, 15]];
+      const [a, b] = pick(pairs);
+      const ans = (a * b) / (a + b);
+      return {
+        text: `Tổ 1 làm xong một công việc trong ${a} ngày, tổ 2 làm xong công việc đó trong ${b} ngày. Hỏi nếu cả hai tổ cùng làm thì xong công việc trong bao nhiêu ngày?`,
+        answer: String(ans),
+        hint: 'Hãy nghĩ theo "phần công việc làm được trong 1 ngày": tổ 1 làm được một phần mấy công việc? tổ 2 làm được bao nhiêu? Cộng hai phần đó lại rồi xem bao nhiêu ngày thì đầy 1 công việc.',
+        explain: `Mỗi ngày tổ 1 làm được 1/${a} công việc, tổ 2 làm được 1/${b} công việc. Cả hai tổ làm được 1/${a} + 1/${b} = ${a + b}/${a * b} công việc. Vậy cần ${a * b} : ${a + b} = ${ans} ngày.`,
+        steps: ['Coi cả công việc là 1 đơn vị.', 'Tính phần công việc mỗi tổ làm được trong một ngày (một phần mấy công việc).', 'Cộng hai phần đó để biết cả hai tổ làm được bao nhiêu phần trong một ngày.', 'Lấy 1 chia cho phần làm được trong một ngày để ra số ngày. Thử lại xem kết quả có hợp lý (ít hơn số ngày của tổ làm nhanh hơn) không.'],
+        skill: 'Làm chung công việc'
+      };
+    }, 'Hai tổ cùng làm việc');
+
+    // ===== NHÓM 4: HÌNH HỌC & KHÔNG GIAN =====
+    add('hinh-hoc', 'hinh-doan-thang', 1, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const n = tier === 'easy' ? randInt(2, 7) : tier === 'medium' ? randInt(4, 10) : randInt(6, 12);
+      const ans = n * (n - 1) / 2;
+      return {
+        text: `Trên một đường thẳng có ${n} điểm. Hỏi có bao nhiêu đoạn thẳng được tạo bởi hai điểm trong các điểm đó?`,
+        answer: String(ans),
+        hint: 'Mỗi đoạn thẳng cần đúng hai điểm. Hãy chọn một điểm rồi ghép với từng điểm còn lại, nhưng nhớ rằng đoạn nối hai điểm bị tính hai lần khi làm như vậy.',
+        explain: `Có ${n} điểm. Từ mỗi điểm nối được với ${n - 1} điểm còn lại, nên có ${n} × ${n - 1} = ${n * (n - 1)} đoạn, nhưng mỗi đoạn được tính 2 lần (đầu này và đầu kia). Vậy có ${n * (n - 1)} : 2 = ${ans} đoạn thẳng.`,
+        steps: TD_STEPS.count,
+        skill: 'Đếm đoạn thẳng'
+      };
+    }, 'Đếm đoạn thẳng');
+
+    // Xếp que tính thành các hình vuông liền kề: quan hệ "dùng chung cạnh" (3n + 1).
+    add('hinh-hoc', 'hinh-xep-que', 1, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const n = tier === 'easy' ? randInt(2, 6) : tier === 'medium' ? randInt(5, 10) : randInt(8, 16);
+      const ans = 3 * n + 1;
+      return {
+        text: `Bé dùng các que tính dài bằng nhau để xếp thành một hàng gồm ${n} hình vuông nhỏ ghép liền nhau (mỗi que là một cạnh, hai hình liền kề dùng chung một que). Hỏi cần tất cả bao nhiêu que tính?`,
+        answer: String(ans),
+        hint: 'Vẽ hình vuông thứ nhất ra nháp xem cần mấy que. Khi ghép thêm một hình vuông liền kề, nó dùng chung một cạnh với hình đã có nên chỉ phải thêm mấy que nữa? Từ đó tính số que cho cả hàng.',
+        explain: `Hình vuông đầu tiên cần 4 que. Mỗi hình vuông ghép thêm vào dùng chung 1 que (một cạnh) với hình liền trước nên chỉ cần thêm 3 que. Vậy ${n} hình cần 4 + 3 × ${n - 1} = ${ans} que tính.`,
+        steps: TD_STEPS.count,
+        skill: 'Đếm que tính xếp hình'
+      };
+    }, 'Xếp que tính thành hình vuông');
+
+    // Hình học trực quan: nhận biết đặc điểm hình/khối qua câu hỏi trắc nghiệm có suy luận.
+    const TD_SHAPE_FACTS = [
+      { min: 1, q: 'Hình nào có 3 cạnh?', ok: 'Hình tam giác', wrongs: ['Hình vuông', 'Hình chữ nhật', 'Hình tròn'], ex: 'Hình tam giác có 3 cạnh và 3 góc; hình vuông, hình chữ nhật có 4 cạnh còn hình tròn không có cạnh thẳng.' },
+      { min: 1, q: 'Hình nào không có góc nào?', ok: 'Hình tròn', wrongs: ['Hình tam giác', 'Hình vuông', 'Hình chữ nhật'], ex: 'Hình tròn có đường bao cong nên không có góc; các hình còn lại đều có góc.' },
+      { min: 1, q: 'Đồ vật nào có dạng khối cầu (lăn được về mọi phía)?', ok: 'Quả bóng', wrongs: ['Viên gạch', 'Hộp quà', 'Cục tẩy hình hộp'], ex: 'Quả bóng có dạng khối cầu nên lăn được về mọi phía; ba đồ vật kia có dạng khối hộp, các mặt phẳng.' },
+      { min: 1, q: 'Khối nào có 6 mặt đều là hình vuông bằng nhau?', ok: 'Khối lập phương', wrongs: ['Khối hộp chữ nhật', 'Khối trụ', 'Khối cầu'], ex: 'Khối lập phương có 6 mặt, mỗi mặt đều là một hình vuông bằng nhau; khối hộp chữ nhật có mặt là hình chữ nhật, khối trụ và khối cầu có mặt cong.' },
+      { min: 2, q: 'Hình nào có 4 cạnh dài bằng nhau và 4 góc vuông?', ok: 'Hình vuông', wrongs: ['Hình chữ nhật', 'Hình bình hành', 'Hình thoi'], ex: 'Hình vuông có 4 cạnh bằng nhau và 4 góc vuông; hình chữ nhật có 4 góc vuông nhưng hai cạnh dài hơn hai cạnh kia; hình thoi, hình bình hành có 4 cạnh bằng nhau nhưng góc không vuông.' },
+      { min: 2, q: 'Hình nào có hai cặp cạnh đối diện song song và 4 góc vuông nhưng bốn cạnh không nhất thiết bằng nhau?', ok: 'Hình chữ nhật', wrongs: ['Hình vuông', 'Hình thoi', 'Hình tam giác đều'], ex: 'Hình chữ nhật có hai cặp cạnh đối diện song song, 4 góc vuông và hai cạnh dài bằng nhau, hai cạnh ngắn bằng nhau (có thể khác độ dài cạnh dài).' },
+      { min: 2, q: 'Khối nào có hai mặt đáy là hai hình tròn bằng nhau và một mặt cong xung quanh?', ok: 'Khối trụ', wrongs: ['Khối cầu', 'Khối lập phương', 'Khối hộp chữ nhật'], ex: 'Khối trụ có hai mặt đáy hình tròn bằng nhau, mặt xung quanh cong (như hộp sữa đặc, lon nước ngọt); khối cầu chỉ có một mặt cong.' },
+      { min: 3, q: 'Một hình tam giác đều có mấy trục đối xứng?', ok: '3 trục', wrongs: ['2 trục', '1 trục', '4 trục'], ex: 'Tam giác đều có 3 trục đối xứng: mỗi đường thẳng đi qua một đỉnh và trung điểm cạnh đối diện.' },
+      { min: 3, q: 'Một hình vuông có mấy trục đối xứng?', ok: '4 trục', wrongs: ['2 trục', '3 trục', '6 trục'], ex: 'Hình vuông có 4 trục đối xứng: 2 đường chéo và 2 đường nối trung điểm các cạnh đối diện.' },
+      { min: 3, q: 'Hình nào có đúng 4 trục đối xứng?', ok: 'Hình vuông', wrongs: ['Hình chữ nhật', 'Hình thoi', 'Tam giác đều'], ex: 'Hình vuông có 4 trục đối xứng; hình chữ nhật có 2 trục, hình thoi có 2 trục, tam giác đều có 3 trục.' },
+      { min: 4, q: 'Một hình chữ nhật có mấy trục đối xứng?', ok: '2 trục', wrongs: ['1 trục', '4 trục', '3 trục'], ex: 'Hình chữ nhật (không phải hình vuông) có 2 trục đối xứng: hai đường nối trung điểm các cạnh đối diện; đường chéo không phải trục đối xứng.' },
+      { min: 4, q: 'Một hình thoi có đúng mấy trục đối xứng?', ok: '2 trục', wrongs: ['1 trục', '4 trục', '0 trục'], ex: 'Hình thoi có 2 trục đối xứng là hai đường chéo của nó.' }
+    ];
+    add('hinh-hoc', 'hinh-nhan-biet', 1, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const pool = TD_SHAPE_FACTS.filter(f => grade >= f.min && (tier === 'easy' ? f.min <= 2 : true));
+      const f = pick(pool.length ? pool : TD_SHAPE_FACTS);
+      const q = tdMcqWith(f.q, f.ok, f.wrongs, f.ex);
+      q.skill = 'Nhận biết hình và khối';
+      return q;
+    }, 'Nhận biết hình và khối');
+
+    add('hinh-hoc', 'hinh-vuong-luoi', 2, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const set = tier === 'easy' ? [[2, 2], [1, 3], [2, 3]]
+        : tier === 'medium' ? [[3, 3], [2, 4], [3, 4]]
+          : [[3, 4], [4, 4], [4, 5]];
+      const [m, n] = pick(set);
+      const k = Math.min(m, n);
+      const parts = [];
+      let ans = 0;
+      for(let s = 1; s <= k; s++){ const c = (m - s + 1) * (n - s + 1); ans += c; parts.push(`${c} hình ${s} × ${s}`); }
+      return {
+        text: `Một hình chữ nhật được chia thành lưới ${m} hàng, ${n} cột ô vuông nhỏ bằng nhau. Hỏi có tất cả bao nhiêu hình vuông (kể cả hình vuông lớn ghép từ nhiều ô nhỏ)?`,
+        answer: String(ans),
+        hint: 'Hãy đếm hình vuông theo kích thước: loại 1 × 1 ô, loại 2 × 2 ô, loại 3 × 3 ô... Mỗi loại có bao nhiêu hình? Cẩn thận kẻo bỏ sót loại lớn.',
+        explain: `Đếm theo kích thước: ${parts.join('; ')}. Tổng cộng ${ans} hình vuông.`,
+        steps: TD_STEPS.count,
+        skill: 'Đếm hình vuông trong lưới'
+      };
+    }, 'Đếm hình vuông trong lưới');
+
+    add('hinh-hoc', 'hinh-chu-vi-ghep', 2, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const a = tier === 'easy' ? randInt(2, 3) : tier === 'medium' ? randInt(3, 5) : randInt(5, 8);
+      const s = randInt(2, tier === 'hard' ? 8 : 5);
+      const ans = 2 * s * (a + 1);
+      return {
+        text: `Người ta ghép ${a} hình vuông cạnh ${s} cm liền nhau thành một hàng thẳng để được một hình chữ nhật dài. Hỏi chu vi hình chữ nhật đó là bao nhiêu xăng-ti-mét?`,
+        answer: String(ans),
+        hint: 'Hãy vẽ các hình vuông ghép thành một hàng. Hình chữ nhật mới có chiều rộng bằng mấy lần cạnh hình vuông? Chiều dài bằng mấy lần cạnh? Các cạnh chung ở chỗ ghép có còn nằm trên chu vi không?',
+        explain: `Mỗi hình vuông có cạnh ${s} cm. Hình chữ nhật ghép được có chiều rộng ${s} cm, chiều dài ${a} × ${s} = ${a * s} cm. Chu vi là (${a * s} + ${s}) × 2 = ${ans} cm.`,
+        steps: TD_STEPS.space,
+        skill: 'Chu vi hình ghép'
+      };
+    }, 'Chu vi hình vuông ghép hàng');
+
+    add('hinh-hoc', 'hinh-cat-canh', 3, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const a = randInt(1, 4);
+      const c = a + randInt(3, tier === 'hard' ? 12 : 7);
+      const askDiff = tier === 'hard' && grade >= 4 && Math.random() < 0.6;
+      const ans = askDiff ? 4 * a : 4 * (c - a);
+      return {
+        text: askDiff
+          ? `Một hình vuông có cạnh dài ${c} cm. Người ta cắt bớt mỗi cạnh đi ${a} cm để được một hình vuông nhỏ hơn. Hỏi chu vi hình vuông mới giảm đi bao nhiêu xăng-ti-mét so với hình vuông cũ?`
+          : `Một hình vuông có cạnh dài ${c} cm. Người ta cắt bớt mỗi cạnh đi ${a} cm để được một hình vuông nhỏ hơn. Hỏi chu vi hình vuông mới là bao nhiêu xăng-ti-mét?`,
+        answer: String(ans),
+        hint: askDiff
+          ? 'Mỗi cạnh bị ngắn đi bao nhiêu? Hình vuông có mấy cạnh? Hãy nghĩ xem chu vi giảm đi phụ thuộc vào cạnh ban đầu hay chỉ phụ thuộc vào phần bị cắt.'
+          : 'Cạnh hình vuông mới còn dài bao nhiêu? Từ cạnh mới hãy tính chu vi hình vuông.',
+        explain: askDiff
+          ? `Mỗi cạnh ngắn đi ${a} cm, hình vuông có 4 cạnh nên chu vi giảm ${a} × 4 = ${ans} cm (không phụ thuộc vào cạnh ban đầu ${c} cm).`
+          : `Cạnh hình vuông mới là ${c} - ${a} = ${c - a} cm. Chu vi hình vuông mới là ${c - a} × 4 = ${ans} cm.`,
+        steps: TD_STEPS.space,
+        skill: 'Cạnh và chu vi hình vuông'
+      };
+    }, 'Cắt bớt cạnh hình vuông');
+
+    add('hinh-hoc', 'hinh-gap-giay', 2, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const folds = tier === 'easy' ? 2 : tier === 'medium' ? 3 : 4;
+      const ans = Math.pow(2, folds);
+      return {
+        text: `Người ta gấp đôi một tờ giấy ${folds} lần (mỗi lần gấp làm hai lớp). Sau đó dùi một lỗ xuyên qua tất cả các lớp giấy, ở chỗ không trùng với nếp gấp. Hỏi khi mở tờ giấy ra sẽ thấy bao nhiêu lỗ?`,
+        answer: String(ans),
+        hint: 'Mỗi lần gấp đôi, số lớp giấy thay đổi thế nào? Một lỗ dùi xuyên qua tất cả các lớp thì khi mở ra mỗi lớp sẽ có một lỗ.',
+        explain: `Sau mỗi lần gấp đôi, số lớp giấy tăng gấp đôi: sau ${folds} lần có 2 × 2 × ... (${folds} lần) = ${ans} lớp. Mỗi lớp bị dùi một lỗ nên mở ra có ${ans} lỗ.`,
+        steps: ['Mỗi lần gấp đôi tờ giấy thì số lớp giấy tăng lên gấp đôi.', 'Tính số lớp giấy sau tất cả các lần gấp.', 'Một lỗ dùi xuyên qua tất cả các lớp nên khi mở ra mỗi lớp có đúng một lỗ.', 'Kiểm tra bằng cách gấp thử một tờ giấy nhỏ và đếm.'],
+        skill: 'Tưởng tượng gấp giấy'
+      };
+    }, 'Gấp giấy và dùi lỗ');
+
+    add('hinh-hoc', 'hinh-lap-phuong-son', 4, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const n = tier === 'easy' ? 3 : tier === 'medium' ? 3 : pick([3, 4]);
+      const optK = tier === 'easy' ? [3, 2, 1] : tier === 'medium' ? [2, 1, 0] : [2, 1, 0];
+      const k = pick(optK);
+      let ans;
+      if(k === 3) ans = 8;
+      else if(k === 2) ans = 12 * (n - 2);
+      else if(k === 1) ans = 6 * (n - 2) * (n - 2);
+      else ans = Math.pow(n - 2, 3);
+      const where = k === 3 ? 'ở các góc của khối lớn' : k === 2 ? 'dọc theo các cạnh nhưng không ở góc' : k === 1 ? 'giữa mỗi mặt nhưng không sát cạnh' : 'hoàn toàn ở bên trong, không chạm mặt nào';
+      return {
+        text: `Một khối lập phương lớn gồm ${n} × ${n} × ${n} khối lập phương nhỏ bằng nhau. Người ta sơn kín toàn bộ mặt ngoài của khối lớn rồi tách rời các khối nhỏ ra. Hỏi có bao nhiêu khối nhỏ được sơn đúng ${k} mặt?`,
+        answer: String(ans),
+        hint: 'Hãy tưởng tượng vị trí của các khối nhỏ trong khối lớn: khối ở góc, khối nằm dọc cạnh, khối ở giữa một mặt, khối ở lõi bên trong. Mỗi vị trí được sơn mấy mặt? Có bao nhiêu khối ở vị trí đó?',
+        explain: `Khối được sơn đúng ${k} mặt phải nằm ${where}. ${k === 3 ? 'Khối lớn có 8 góc nên có 8 khối như vậy.' : k === 2 ? `Mỗi cạnh có ${n - 2} khối như vậy, khối lớn có 12 cạnh nên có 12 × ${n - 2} = ${ans} khối.` : k === 1 ? `Mỗi mặt có ${n - 2} × ${n - 2} khối như vậy, khối lớn có 6 mặt nên có 6 × ${n - 2} × ${n - 2} = ${ans} khối.` : `Các khối bên trong tạo thành một khối lập phương cạnh ${n - 2}, nên có ${n - 2} × ${n - 2} × ${n - 2} = ${ans} khối.`}`,
+        steps: TD_STEPS.space,
+        skill: 'Khối lập phương được sơn'
+      };
+    }, 'Khối lập phương sơn màu');
+
+    // ===== NHÓM 5: TƯ DUY NGÔN NGỮ =====
+    const TD_NGON_GROUPS = [
+      { name: 'trái cây', items: ['cam', 'chuối', 'xoài', 'nho', 'dưa hấu', 'dâu tây'], odd: ['cà rốt', 'bắp cải', 'khoai tây', 'củ cải', 'bí đao'] },
+      { name: 'con vật', items: ['mèo', 'chó', 'thỏ', 'voi', 'hổ', 'chim sẻ'], odd: ['cây bàng', 'xe đạp', 'bút chì', 'bàn học', 'quả bóng'] },
+      { name: 'đồ dùng học tập', items: ['bút', 'thước', 'tẩy', 'vở', 'com-pa', 'bảng con'], odd: ['con gà', 'quả cam', 'cái nồi', 'cây cầu', 'đôi dép'] },
+      { name: 'phương tiện giao thông', items: ['xe đạp', 'ô tô', 'tàu hỏa', 'máy bay', 'thuyền', 'xe buýt'], odd: ['cái bàn', 'quyển sách', 'con mèo', 'bông hoa', 'cái thìa'] },
+      { name: 'màu sắc', items: ['đỏ', 'xanh', 'tím', 'vàng', 'trắng', 'hồng'], odd: ['cái ghế', 'con cá', 'quyển truyện', 'cái kéo', 'quả nho'] },
+      { name: 'quần áo', items: ['áo', 'quần', 'váy', 'mũ', 'giày', 'tất'], odd: ['cái bút', 'con voi', 'quả táo', 'cái chảo', 'xe máy'] },
+      { name: 'đồ vật trong nhà', items: ['bàn', 'ghế', 'giường', 'tủ', 'nồi', 'bát'], odd: ['con hổ', 'quả chuối', 'bút màu', 'xe lửa', 'cây xoài'] },
+      { name: 'cây cối', items: ['cây bàng', 'cây phượng', 'cây tre', 'cây lúa', 'cây xoài', 'cây thông'], odd: ['con chim', 'cái thang', 'quả bóng', 'chiếc xe', 'đôi giày'] }
+    ];
+    add('ngon-ngu', 'ngon-khac-nhom', 1, 5, (o) => {
+      const g = pick(TD_NGON_GROUPS);
+      const three = sample(g.items, 3);
+      const odd = pick(g.odd);
+      const q = tdMcqWith('Từ nào khác nhóm nhất?', odd, three, `${odd} không thuộc nhóm "${g.name}", còn ba từ kia đều chỉ ${g.name}.`);
+      q.hint = 'Hãy tự hỏi ba từ kia có điểm gì chung (cùng chỉ con vật, đồ vật, màu sắc...). Từ nào không có điểm chung đó thì là từ khác nhóm.';
+      q.steps = TD_STEPS.word;
+      q.skill = 'Tìm từ khác nhóm';
+      return q;
+    }, 'Từ khác nhóm');
+
+    const TD_TRAI = [
+      ['cao', 'thấp'], ['nóng', 'lạnh'], ['vui', 'buồn'], ['nhanh', 'chậm'], ['sớm', 'muộn'],
+      ['dài', 'ngắn'], ['to', 'nhỏ'], ['khỏe', 'yếu'], ['bẩn', 'sạch'], ['đóng', 'mở'],
+      ['thức', 'ngủ'], ['khóc', 'cười'], ['nặng', 'nhẹ'], ['cứng', 'mềm'], ['sáng', 'tối']
+    ];
+    add('ngon-ngu', 'ngon-trai-nghia', 1, 5, (o) => {
+      const [w, opp] = pick(TD_TRAI);
+      const others = [];
+      TD_TRAI.forEach(p => { if(p[0] !== w && p[1] !== w && p[0] !== opp && p[1] !== opp) others.push(p[0], p[1]); });
+      const wrongs = sample(Array.from(new Set(others)), 3);
+      const q = tdMcqWith(`Từ nào trái nghĩa với từ "${w}"?`, opp, wrongs, `"${w}" và "${opp}" là hai từ trái nghĩa (một từ chỉ ý ngược lại với từ kia).`);
+      q.hint = 'Hãy tìm một từ chỉ điều ngược lại với điều mà từ đã cho muốn nói.';
+      q.steps = TD_STEPS.word;
+      q.skill = 'Từ trái nghĩa';
+      return q;
+    }, 'Từ trái nghĩa');
+
+    const TD_DONG = [
+      ['chăm chỉ', 'siêng năng'], ['dũng cảm', 'gan dạ'], ['thông minh', 'sáng dạ'], ['kiên trì', 'bền bỉ'],
+      ['đoàn kết', 'gắn bó'], ['yêu thương', 'quý mến'], ['sợ hãi', 'khiếp sợ'], ['to lớn', 'khổng lồ'],
+      ['nhỏ bé', 'tí hon'], ['im lặng', 'yên tĩnh'], ['mong đợi', 'trông ngóng'], ['bảo vệ', 'gìn giữ'],
+      ['vui vẻ', 'phấn khởi'], ['hiền lành', 'hiền hậu']
+    ];
+    add('ngon-ngu', 'ngon-dong-nghia', 2, 5, (o) => {
+      const [w, same] = pick(TD_DONG);
+      const pool = [];
+      TD_DONG.forEach(p => { if(p[0] !== w && p[1] !== w && p[0] !== same && p[1] !== same) pool.push(p[0], p[1]); });
+      const wrongs = sample(pool, 3);
+      const q = tdMcqWith(`Từ nào gần nghĩa nhất với từ "${w}"?`, same, wrongs, `"${w}" và "${same}" là hai từ gần nghĩa, cùng diễn tả một ý tương tự nhau.`);
+      q.hint = 'Hãy tìm từ diễn tả ý gần giống với từ đã cho. Có thể thay từ đó vào một câu và thử xem từ nào thay thế nghe hợp nhất.';
+      q.steps = TD_STEPS.word;
+      q.skill = 'Từ gần nghĩa';
+      return q;
+    }, 'Từ gần nghĩa');
+
+    const TD_DO = [
+      { q: 'Con gì chân ngắn, mỏ dài, kêu "cạp cạp" và thích bơi dưới ao?', a: 'con vịt', w: ['con gà', 'con mèo', 'con cá'] },
+      { q: 'Con gì có bốn chân, kêu "gâu gâu" và trông nhà rất giỏi?', a: 'con chó', w: ['con mèo', 'con gà', 'con thỏ'] },
+      { q: 'Quả gì vỏ xanh, ruột đỏ, có nhiều hạt đen?', a: 'quả dưa hấu', w: ['quả cam', 'quả chuối', 'quả táo'] },
+      { q: 'Con gì nhỏ bé, bay quanh bông hoa và làm ra mật ngọt?', a: 'con ong', w: ['con bướm', 'con chim', 'con kiến'] },
+      { q: 'Con gì có mai trên lưng, bò chậm và sống rất lâu?', a: 'con rùa', w: ['con ốc', 'con cua', 'con cá'] },
+      { q: 'Con gì có vòi dài, tai to và thích tắm nước?', a: 'con voi', w: ['con trâu', 'con ngựa', 'con tê giác'] },
+      { q: 'Con gì có túi ở bụng và nhảy rất xa bằng hai chân sau?', a: 'con chuột túi', w: ['con thỏ', 'con ếch', 'con sóc'] },
+      { q: 'Con gì nhỏ xíu, tha mồi về tổ thành từng đoàn dài?', a: 'con kiến', w: ['con ong', 'con nhện', 'con giun'] }
+    ];
+    add('ngon-ngu', 'ngon-cau-do', 1, 5, (o) => {
+      const d = pick(TD_DO);
+      const q = tdMcqWith(`Câu đố: ${d.q}\nĐáp án là gì?`, d.a, d.w, `Các chi tiết trong câu đố đều tả ${d.a}.`);
+      q.hint = 'Đọc từng chi tiết trong câu đố và gạch bỏ những phương án không có đặc điểm đó.';
+      q.steps = TD_STEPS.word;
+      q.skill = 'Giải câu đố';
+      return q;
+    }, 'Câu đố dân gian');
+
+    const TD_TUC = [
+      { s: 'Học ăn, học ___, học gói, học mở.', a: 'nói' },
+      { s: 'Có công mài sắt, có ngày nên ___.', a: 'kim' },
+      { s: 'Uống nước nhớ ___.', a: 'nguồn' },
+      { s: 'Tốt gỗ hơn tốt nước ___.', a: 'sơn' },
+      { s: 'Lá lành đùm lá ___.', a: 'rách' },
+      { s: 'Một cây làm chẳng nên ___, ba cây chụm lại nên hòn núi cao.', a: 'non' },
+      { s: 'Ăn quả nhớ kẻ trồng ___.', a: 'cây' },
+      { s: 'Đi một ngày đàng, học một sàng ___.', a: 'khôn' }
+    ];
+    add('ngon-ngu', 'ngon-tuc-ngu', 2, 5, (o) => {
+      const t = pick(TD_TUC);
+      return {
+        text: `Điền từ còn thiếu vào chỗ trống: "${t.s}"`,
+        answer: t.a,
+        hint: 'Đọc to cả câu và lắng nghe nhịp điệu, vần điệu quen thuộc của câu tục ngữ. Từ còn thiếu thường tạo thành cặp có vần hoặc ý đối với từ đứng cạnh.',
+        explain: `Câu đầy đủ là: "${t.s.replace('___', t.a)}".`,
+        steps: ['Đọc to câu tục ngữ và chú ý các cặp từ có vần hoặc đối ý với nhau.', 'Đoán từ còn thiếu dựa vào nghĩa của cả câu.', 'Đọc lại cả câu với từ vừa điền để xem có thuận tai và đúng nghĩa không.'],
+        skill: 'Thành ngữ – tục ngữ'
+      };
+    }, 'Điền từ trong câu tục ngữ');
+
+    const TD_TUONGTU = [
+      { a: 'bút', b: 'viết', c: 'kéo', d: 'cắt', w: ['giấy', 'thước', 'màu'] },
+      { a: 'mắt', b: 'nhìn', c: 'tai', d: 'nghe', w: ['nói', 'viết', 'cười'] },
+      { a: 'chim', b: 'bay', c: 'cá', d: 'bơi', w: ['chạy', 'nhảy', 'leo'] },
+      { a: 'ong', b: 'mật', c: 'tằm', d: 'tơ', w: ['sữa', 'trứng', 'lông'] },
+      { a: 'bò', b: 'sữa', c: 'gà', d: 'trứng', w: ['thịt', 'lông', 'cánh'] },
+      { a: 'mũ', b: 'đội', c: 'giày', d: 'mang', w: ['rửa', 'vứt', 'may'] },
+      { a: 'nhiệt kế', b: 'đo nhiệt độ', c: 'thước', d: 'đo độ dài', w: ['vẽ hình', 'cắt giấy', 'tô màu'] },
+      { a: 'mưa', b: 'ẩm ướt', c: 'nắng', d: 'khô ráo', w: ['lạnh lẽo', 'mát mẻ', 'tối tăm'] }
+    ];
+    add('ngon-ngu', 'ngon-tuong-tu', 2, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const pool = tier === 'easy' ? TD_TUONGTU.slice(0, 6) : TD_TUONGTU;
+      const t = pick(pool);
+      const q = tdMcqWith(`Chọn từ thích hợp điền vào chỗ trống: "${t.a} : ${t.b} = ${t.c} : ___"`, t.d, t.w, `"${t.a}" gắn với hoạt động/đặc điểm "${t.b}", tương tự "${t.c}" gắn với "${t.d}".`);
+      q.hint = 'Hãy xem từ đứng trước có quan hệ gì với từ đứng sau (ví dụ: đồ vật – việc nó làm, con vật – tiếng kêu/thức ăn...). Rồi tìm từ tạo quan hệ giống hệt như vậy với từ còn lại.';
+      q.steps = TD_STEPS.word;
+      q.skill = 'Tư duy tương tự';
+      return q;
+    }, 'Cặp từ tương tự');
+
+    // ===== NHÓM 6: TƯ DUY TIẾNG ANH =====
+    const TD_EN_GROUPS = [
+      { name: 'animals', good: ['cat', 'dog', 'bird', 'rabbit', 'tiger', 'monkey'], odd: ['chair', 'table', 'book', 'pencil', 'apple', 'shirt'] },
+      { name: 'fruits', good: ['apple', 'banana', 'orange', 'mango', 'grape', 'pear'], odd: ['carrot', 'potato', 'onion', 'cabbage', 'book', 'chair'] },
+      { name: 'school things', good: ['book', 'ruler', 'pencil', 'eraser', 'pen', 'bag'], odd: ['cat', 'dog', 'shirt', 'banana', 'table', 'car'] },
+      { name: 'colours', good: ['red', 'blue', 'green', 'yellow', 'pink', 'purple'], odd: ['cat', 'book', 'chair', 'apple', 'bus', 'hat'] },
+      { name: 'clothes', good: ['shirt', 'dress', 'shoes', 'hat', 'skirt', 'coat'], odd: ['dog', 'apple', 'book', 'table', 'bus', 'carrot'] },
+      { name: 'family', good: ['mother', 'father', 'sister', 'brother', 'aunt', 'uncle'], odd: ['teacher', 'doctor', 'farmer', 'driver', 'pilot', 'nurse'] },
+      { name: 'body parts', good: ['hand', 'eye', 'ear', 'nose', 'leg', 'mouth'], odd: ['chair', 'book', 'apple', 'dog', 'bus', 'hat'] },
+      { name: 'transport', good: ['bus', 'car', 'bike', 'train', 'plane', 'boat'], odd: ['apple', 'chair', 'book', 'cat', 'shirt', 'table'] }
+    ];
+    add('english', 'en-khac-nhom', 1, 5, (o) => {
+      const g = pick(TD_EN_GROUPS);
+      const three = sample(g.good, 3);
+      const odd = pick(g.odd);
+      const q = tdMcqWith('Which word does NOT belong in the group?', odd, three, `"${odd}" không thuộc nhóm "${g.name}"; ba từ còn lại đều thuộc nhóm này.`);
+      q.hint = 'Đọc to bốn từ tiếng Anh. Ba từ cùng thuộc một nhóm (con vật, trái cây, màu sắc, quần áo...). Từ nào không cùng nhóm đó?';
+      q.steps = TD_STEPS.english;
+      q.skill = 'English: odd one out';
+      return q;
+    }, 'English – từ khác nhóm');
+
+    const TD_EN_RIDDLE = [
+      { q: "I am an animal. I say 'meow'. I like fish. What am I?", a: 'cat', w: ['dog', 'cow', 'duck'] },
+      { q: "I am an animal. I say 'woof'. I am a good friend. What am I?", a: 'dog', w: ['cat', 'pig', 'hen'] },
+      { q: 'I am yellow and long. Monkeys love me. What am I?', a: 'banana', w: ['apple', 'carrot', 'orange'] },
+      { q: 'I have two wheels. I have no engine. You ride me to school. What am I?', a: 'bike', w: ['bus', 'car', 'train'] },
+      { q: 'I am in the sky. I am hot and bright. I give you light. What am I?', a: 'the sun', w: ['the moon', 'a star', 'a cloud'] },
+      { q: "I have four legs. I give you milk. I say 'moo'. What am I?", a: 'cow', w: ['cat', 'dog', 'horse'] },
+      { q: 'I am a fruit. I am red or green. I am round and crunchy. What am I?', a: 'apple', w: ['banana', 'grape', 'lemon'] },
+      { q: 'I have a long neck and four legs. I eat leaves from tall trees. What am I?', a: 'giraffe', w: ['zebra', 'elephant', 'monkey'] }
+    ];
+    add('english', 'en-cau-do', 1, 5, (o) => {
+      const d = pick(TD_EN_RIDDLE);
+      const q = tdMcqWith(`${d.q}\nWhat is the answer?`, d.a, d.w, `Các chi tiết trong câu đố đều tả "${d.a}".`);
+      q.hint = 'Đọc to câu đố tiếng Anh, gạch dưới các từ khóa chỉ đặc điểm (tiếng kêu, màu sắc, thức ăn, nơi sống...) rồi loại các đáp án không có đặc điểm đó.';
+      q.steps = TD_STEPS.english;
+      q.skill = 'English riddle';
+      return q;
+    }, 'English – câu đố');
+
+    const TD_EN_ANALOGY = [
+      { a: 'Bird', b: 'fly', c: 'Fish', d: 'swim', w: ['walk', 'jump', 'sing'] },
+      { a: 'Teacher', b: 'school', c: 'Doctor', d: 'hospital', w: ['market', 'farm', 'station'] },
+      { a: 'Cat', b: 'kitten', c: 'Dog', d: 'puppy', w: ['calf', 'chick', 'duckling'] },
+      { a: 'Hot', b: 'cold', c: 'Big', d: 'small', w: ['tall', 'long', 'fast'] },
+      { a: 'Sun', b: 'day', c: 'Moon', d: 'night', w: ['morning', 'evening', 'noon'] },
+      { a: 'Pen', b: 'write', c: 'Knife', d: 'cut', w: ['read', 'draw', 'count'] },
+      { a: 'Hungry', b: 'eat', c: 'Thirsty', d: 'drink', w: ['sleep', 'run', 'read'] },
+      { a: 'Foot', b: 'walk', c: 'Hand', d: 'hold', w: ['eat', 'hear', 'see'] }
+    ];
+    add('english', 'en-tuong-tu', 2, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const t = pick(tier === 'easy' ? TD_EN_ANALOGY.slice(0, 5) : TD_EN_ANALOGY);
+      const q = tdMcqWith(`Choose the best word: ${t.a} is to ${t.b} as ${t.c} is to ____.`, t.d, t.w, `${t.a} đi với ${t.b}, tương tự ${t.c} đi với ${t.d}.`);
+      q.hint = 'Đọc câu theo dạng "A đi với B thì C đi với ...". Hãy tìm mối quan hệ giữa hai từ đầu tiên (con vật – hành động, nơi làm việc – người làm, từ trái nghĩa...) rồi áp dụng cho cặp sau.';
+      q.steps = TD_STEPS.english;
+      q.skill = 'English analogy';
+      return q;
+    }, 'English – cặp từ tương tự');
+
+    const TD_EN_CATS = [
+      { en: 'fruit', vi: 'trái cây', items: ['apple', 'banana', 'orange', 'mango', 'grape', 'pear'] },
+      { en: 'animal', vi: 'con vật', items: ['tiger', 'monkey', 'elephant', 'rabbit', 'lion', 'zebra'] },
+      { en: 'colour', vi: 'màu sắc', items: ['red', 'blue', 'green', 'yellow', 'pink', 'purple'] },
+      { en: 'school thing', vi: 'đồ dùng học tập', items: ['book', 'ruler', 'pencil', 'eraser', 'pen', 'bag'] },
+      { en: 'clothes', vi: 'quần áo', items: ['shirt', 'dress', 'shoes', 'hat', 'skirt', 'coat'] },
+      { en: 'family member', vi: 'người trong gia đình', items: ['mother', 'father', 'sister', 'brother', 'aunt', 'uncle'] },
+      { en: 'transport', vi: 'phương tiện giao thông', items: ['bus', 'car', 'bike', 'train', 'plane', 'boat'] }
+    ];
+    add('english', 'en-nhom', 1, 5, (o) => {
+      const idx = randInt(0, TD_EN_CATS.length - 1);
+      const cat = TD_EN_CATS[idx];
+      const good = pick(cat.items);
+      const others = [];
+      TD_EN_CATS.forEach((c, i) => { if(i !== idx) others.push(...c.items); });
+      const wrongs = sample(others, 3);
+      const article = /^[aeiou]/i.test(cat.en) ? 'an' : 'a';
+      const q = tdMcqWith(`Which word is ${article} ${cat.en}?`, good, wrongs, `"${good}" chỉ ${cat.vi} (${cat.en}).`);
+      q.hint = 'Dịch câu hỏi để biết đang tìm từ thuộc nhóm nào, sau đó dịch nhanh bốn từ tiếng Anh để chọn từ đúng nhóm.';
+      q.steps = TD_STEPS.english;
+      q.skill = 'English: vocabulary group';
+      return q;
+    }, 'English – đúng nhóm từ');
+
+    add('english', 'en-dem-chu', 1, 5, (o) => {
+      const words = [
+        { w: 'cat', n: 3 }, { w: 'dog', n: 3 }, { w: 'book', n: 4 }, { w: 'apple', n: 5 }, { w: 'school', n: 6 },
+        { w: 'banana', n: 6 }, { w: 'teacher', n: 7 }, { w: 'family', n: 6 }, { w: 'giraffe', n: 7 },
+        { w: 'elephant', n: 8 }, { w: 'umbrella', n: 8 }, { w: 'chocolate', n: 9 }, { w: 'butterfly', n: 9 }, { w: 'strawberry', n: 10 }
+      ];
+      const { grade, tier } = tdCtx(o);
+      const pool = words.filter(x => x.n <= (grade <= 2 ? 7 : tier === 'easy' ? 6 : 10));
+      const t = pick(pool);
+      return {
+        text: `How many letters are there in the English word "${t.w}"?`,
+        answer: String(t.n),
+        hint: 'Đọc to từ tiếng Anh thật chậm rồi viết từng chữ cái ra nháp, đếm số chữ cái đã viết. Cẩn thận với các chữ cái đứng cạnh nhau.',
+        explain: `Từ "${t.w}" được viết bởi ${t.n} chữ cái: ${t.w.toUpperCase().split('').join(' - ')}.`,
+        steps: ['Đọc chậm từ tiếng Anh trong đề.', 'Viết từng chữ cái ra nháp theo thứ tự để không bỏ sót chữ nào.', 'Đếm số chữ cái vừa viết và kiểm tra lại bằng cách đếm ngược.'],
+        skill: 'English: đếm chữ cái'
+      };
+    }, 'English – đếm chữ cái');
+
+    add('english', 'en-chu-cai', 3, 5, (o) => {
+      const { tier } = tdCtx(o);
+      const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const step = tier === 'easy' ? 2 : tier === 'hard' ? randInt(3, 5) : pick([2, 3, 4]);
+      const start = randInt(0, Math.max(0, 25 - 4 * step));
+      const seq = [0, 1, 2, 3].map(i => A[start + i * step]);
+      const ans = A[start + 4 * step];
+      return {
+        text: `What letter comes next? ${seq.join(', ')}, ___`,
+        answer: ans,
+        hint: 'Đổi mỗi chữ cái thành số thứ tự của nó trong bảng chữ cái tiếng Anh (A = 1, B = 2, ...), rồi xem các số đó cách nhau bao nhiêu.',
+        explain: `Theo bảng chữ cái, các chữ cái cách đều ${step} bước (${seq.map(c => c + ' = ' + (A.indexOf(c) + 1)).join(', ')}). Tiếp theo là chữ cái thứ ${A.indexOf(ans) + 1}: ${ans}.`,
+        steps: ['Viết bảng chữ cái A–Z ra nháp và đánh số thứ tự cho từng chữ.', 'Đổi các chữ cái trong dãy thành số thứ tự rồi tìm quy luật.', 'Áp dụng quy luật để tìm số thứ tự tiếp theo, rồi đổi lại thành chữ cái.'],
+        skill: 'English alphabet pattern'
+      };
+    }, 'English – quy luật chữ cái');
+
+    add('english', 'en-toan-nho', 1, 5, (o) => {
+      const { grade, tier } = tdCtx(o);
+      const r = Math.random();
+      if(tier === 'easy' || grade <= 2){
+        if(r < 0.5){
+          const a = randInt(3, 9), b = randInt(2, 6);
+          return {
+            text: `Tom has ${a} apples. His mother gives him ${b} more apples. How many apples does Tom have now?`,
+            answer: String(a + b),
+            hint: 'Từ "gives him ... more" nghĩa là mẹ cho thêm. Hãy dịch nhanh đề toán sang tiếng Việt rồi thực hiện phép tính phù hợp.',
+            explain: `Tom có ${a} quả táo, mẹ cho thêm ${b} quả nữa, nên Tom có ${a} + ${b} = ${a + b} quả táo.`,
+            steps: TD_STEPS.english,
+            skill: 'English mini logic'
+          };
+        }
+        const g = randInt(3, 6), each = randInt(3, 8);
+        return {
+          text: `Each box has ${each} pencils. There are ${g} boxes. How many pencils are there in all?`,
+          answer: String(each * g),
+          hint: 'Đề cho biết mỗi hộp có bao nhiêu bút chì và có tất cả bao nhiêu hộp. "In all" nghĩa là hỏi tổng cộng.',
+          explain: `Mỗi hộp có ${each} bút chì, có ${g} hộp nên có tất cả ${each} × ${g} = ${each * g} bút chì.`,
+          steps: TD_STEPS.english,
+          skill: 'English mini logic'
+        };
+      }
+      if(r < 0.5){
+        const a = randInt(12, 20), b = randInt(2, 5), c = randInt(2, 5);
+        return {
+          text: `There are ${a} books on a shelf. Children take ${b} books in the morning and ${c} books in the afternoon. How many books are left on the shelf?`,
+          answer: String(a - b - c),
+          hint: 'Có hai lần lấy sách ra. Hãy tính tổng số sách đã lấy đi rồi trừ khỏi số sách ban đầu, hoặc trừ dần từng lần.',
+          explain: `Buổi sáng và chiều lấy đi tất cả ${b} + ${c} = ${b + c} quyển. Còn lại: ${a} - ${b + c} = ${a - b - c} quyển.`,
+          steps: TD_STEPS.english,
+          skill: 'English mini logic'
+        };
+      }
+      if(tier === 'hard' || grade >= 4){
+        const a = randInt(3, 8), k = randInt(2, 5);
+        return {
+          text: `Mary has ${a} stickers. Nam has ${k} times as many stickers as Mary. How many stickers do they have altogether?`,
+          answer: String(a + a * k),
+          hint: '"Times as many as Mary" nghĩa là nhiều gấp mấy lần Mary. Hãy tính số nhãn của Nam trước, rồi cộng với số nhãn của Mary ("altogether" = tổng cộng).',
+          explain: `Nam có ${a} × ${k} = ${a * k} nhãn. Cả hai bạn có ${a} + ${a * k} = ${a + a * k} nhãn.`,
+          steps: TD_STEPS.english,
+          skill: 'English mini logic'
+        };
+      }
+      const g = randInt(3, 6), each = randInt(4, 9);
+      return {
+        text: `Each bag has ${each} oranges. How many oranges are there in ${g} bags?`,
+        answer: String(each * g),
+        hint: 'Mỗi túi có cùng một số cam. Hãy dịch đề và chọn phép tính lặp lại số cam theo số túi.',
+        explain: `Mỗi túi ${each} quả, ${g} túi có ${each} × ${g} = ${each * g} quả cam.`,
+        steps: TD_STEPS.english,
+        skill: 'English mini logic'
+      };
+    }, 'English – toán đố nhỏ');
+
+    return { G: G, META: META };
+  }
+
+  // ---------- Tư duy: khởi tạo bộ sinh & sinh đề ----------
+  const THINKING = makeThinkingGenerators();
+  const THINK_GENS = THINKING.G;
+  const THINK_META = THINKING.META;
+
+  function thinkingGroupById(id){
+    return THINK_GROUPS.find(g => g.id === id) || null;
+  }
+  function thinkingLevelLabel(level){
+    const t = thinkTier(level);
+    return t === 'easy' ? 'Khám phá' : t === 'hard' ? 'Thử thách' : 'Suy luận';
+  }
+  function thinkingTagsFor(group, grade){
+    const g = clamp(parseInt(grade, 10) || 3, 1, 5);
+    const keys = Object.keys(THINK_META);
+    const tags = keys.filter(tag => {
+      const m = THINK_META[tag];
+      if(group && group !== 'mix' && m.group !== group) return false;
+      return g >= m.min && g <= m.max;
+    });
+    if(tags.length) return tags;
+    // Nhóm đã chọn chưa có dạng bài phù hợp lớp này: dùng tạm mọi nhóm phù hợp lớp
+    const fallback = keys.filter(tag => g >= THINK_META[tag].min && g <= THINK_META[tag].max);
+    return fallback.length ? fallback : keys;
+  }
+  function generateThinkingQuestions(){
+    const th = state.thinking || {};
+    const grade = clamp(parseInt(th.grade, 10) || state.grade || 3, 1, 5);
+    const level = th.level || 'mixed';
+    const count = clamp(parseInt(th.count, 10) || state.count || 10, 1, 40);
+    const group = th.group || 'mix';
+    const seen = new Set();
+    const questions = [];
+    const keyOf = (q) => normalizeText((q.text || '') + ' | ' + (q.answer || '')).slice(0, 200);
+    const tryPush = (tag) => {
+      const g = THINK_GENS[tag];
+      if(!g) return false;
+      let q;
+      try { q = g({grade: grade, level: level}); } catch(e) { return false; }
+      if(!q || !q.text || q.answer === undefined || q.answer === null || q.answer === '') return false;
+      const key = keyOf(q);
+      if(seen.has(key)) return false;
+      seen.add(key);
+      q._genKey = tag;
+      q._subject = 'tu-duy';
+      q._grade = grade;
+      q._group = THINK_META[tag].group;
+      q._thinking = true;
+      q.skill = q.skill || THINK_META[tag].name;
+      q.tag = q.skill;
+      if(!q.steps || !q.steps.length) q.steps = TD_STEPS.logic;
+      if(q.hint === undefined) q.hint = '';
+      if(q.explain === undefined) q.explain = '';
+      questions.push(q);
+      return true;
+    };
+    const specific = thinkingTagsFor(group, grade);
+    const allForGrade = thinkingTagsFor('mix', grade);
+    // Luyện tập trung một dạng bài (bấm từ bảng lỗ hổng kiến thức): ưu tiên dạng đó trước
+    const focusTag = (th.tag && THINK_GENS[th.tag]) ? th.tag : '';
+    if(focusTag){
+      let fa = 0;
+      while(questions.length < count && fa < Math.max(count * 80, 800)){ fa++; tryPush(focusTag); }
+    }
+    let attempts = 0;
+    const maxAttempts = Math.max(count * 80, 800);
+    while(questions.length < count && attempts < maxAttempts){
+      attempts++;
+      tryPush(pick(specific));
+    }
+    if(questions.length < count && specific !== allForGrade){
+      let guard = 0;
+      while(questions.length < count && guard < count * 80){
+        guard++;
+        tryPush(pick(allForGrade));
+      }
+    }
+    // Trường hợp hiếm: vẫn thiếu thì lặp có kiểm soát để đủ số câu
+    let guard2 = 0;
+    while(questions.length < count && guard2 < count * 30){
+      guard2++;
+      tryPush(pick(allForGrade));
+      if(guard2 > count * 10){ seen.clear(); }
+    }
+    const grp = thinkingGroupById(group);
+    const gName = grp ? grp.name : 'Tổng hợp nhiều nhóm';
+    const focus = `Tư duy lớp ${grade} • ${gName} • Mức ${thinkingLevelLabel(level)} • ${questions.length} câu thử thách`;
+    return {questions: questions.slice(0, Math.max(count, 1)), focus: focus};
+  }
+
+  // Rút vài câu hỏi tư duy phù hợp để ghép vào cuối đề của môn chính (câu thử thách vận dụng).
+  function drawThinkingForPaper(groups, grade, level, n, seen, keyOf){
+    const out = [];
+    const lv = thinkTier(level) === 'easy' ? 'easy' : thinkTier(level) === 'hard' ? 'hard' : 'mixed';
+    const g = clamp(parseInt(grade, 10) || 3, 1, 5);
+    const allowed = Object.keys(THINK_META).filter(t => groups.includes(THINK_META[t].group) && g >= THINK_META[t].min && g <= THINK_META[t].max);
+    const pool = allowed.length ? allowed : thinkingTagsFor('mix', g);
+    let attempts = 0;
+    while(out.length < n && attempts < 400){
+      attempts++;
+      const tag = pick(pool);
+      let q;
+      try { q = THINK_GENS[tag]({grade: g, level: lv}); } catch(e) { continue; }
+      if(!q || !q.text || q.answer === undefined || q.answer === null || q.answer === '') continue;
+      const key = keyOf(q);
+      if(seen.has(key)) continue;
+      seen.add(key);
+      q._genKey = tag;
+      q._subject = 'tu-duy';
+      q._grade = g;
+      q._group = THINK_META[tag].group;
+      q._thinking = true;
+      q._extraThink = true;
+      q.skill = q.skill || THINK_META[tag].name;
+      q.tag = q.skill;
+      if(!q.steps || !q.steps.length) q.steps = TD_STEPS.logic;
+      if(q.hint === undefined) q.hint = '';
+      if(q.explain === undefined) q.explain = '';
+      out.push(q);
+    }
+    return out;
+  }
+
   // ---------- Generate worksheet ----------
   function generateQuestions(){
+    if(state.paperKind === 'thinking') return generateThinkingQuestions();
     const {grade, subject, count} = state;
     const {tags, focus} = getFocusTags();
     const seen = new Set();
@@ -1363,7 +2776,24 @@
         questions.push(q);
       }
     }
-    return {questions, focus};
+    // Vòng 4: ghép thêm vài câu thử thách tư duy vận dụng vào cuối đề môn chính.
+    // Nhờ vậy mỗi đề Toán / Tiếng Việt / Tiếng Anh đều có phần "vận dụng cao" riêng.
+    let extraFocus = '';
+    try {
+      const extraGroups = subject === 'toan' ? ['toan-tu-duy', 'hinh-hoc', 'quy-luat', 'suy-luan']
+        : subject === 'tieng-viet' ? ['ngon-ngu', 'suy-luan', 'quy-luat']
+        : subject === 'tieng-anh' ? ['english', 'ngon-ngu', 'suy-luan'] : [];
+      if(extraGroups.length && questions.length >= count){
+        const extraN = Math.min(count >= 15 ? 3 : 2, Math.max(0, count - 1));
+        const extra = drawThinkingForPaper(extraGroups, grade, state.level, extraN, seen, keyOf);
+        if(extra.length){
+          questions.length = Math.max(1, count - extra.length);
+          extra.forEach(q => questions.push(q));
+          extraFocus = ' • kèm ' + extra.length + ' câu thử thách tư duy vận dụng ở cuối đề';
+        }
+      }
+    } catch(e) {}
+    return {questions, focus: focus + extraFocus};
   }
 
   // ---------- Grading ----------
@@ -1917,27 +3347,32 @@
 
   function recomputeFromState(quiet){
     const questions = state.lastQuestions || [];
-    let correct=0, wrong=0, manual=0;
+    let correct=0, wrong=0, pendingManual=0, pendingEmpty=0;
     const wrongTags = {};
     questions.forEach(q => {
       if(q._result === 'correct') correct++;
       else if(q._result === 'wrong') { wrong++; const tag=q.tag||q.skill||'Kiến thức chung'; wrongTags[tag]=(wrongTags[tag]||0)+1; }
-      else manual++;
+      else if(q._result === 'manual' || isManualQuestion(q)) pendingManual++;
+      else pendingEmpty++;
     });
-    renderResultPanel(correct, wrong, manual, questions.length, wrongTags, quiet);
+    renderResultPanel(correct, wrong, pendingManual + pendingEmpty, questions.length, wrongTags, quiet, {manualPending: pendingManual, autoEmpty: pendingEmpty});
   }
 
-  function renderResultPanel(correct, wrong, manual, total, wrongTags, quiet){
+  function renderResultPanel(correct, wrong, manual, total, wrongTags, quiet, pending){
     const panel = $('resultPanel');
     panel.classList.add('show');
     const graded = correct + wrong;
     const percent = graded > 0 ? Math.round((correct / total) * 100) : 0;
+    const manualPending = pending ? pending.manualPending : manual;
+    const autoEmpty = pending ? pending.autoEmpty : 0;
 
     $('scorePercent').textContent = percent + '%';
     $('scoreInline').textContent = String(correct);
     $('statCorrect').textContent = String(correct);
     $('statWrong').textContent = String(wrong);
     $('statManual').textContent = String(manual);
+    const manualLabel = $('statManualLabel');
+    if(manualLabel) manualLabel.textContent = (manualPending > 0 || autoEmpty === 0) ? '🟡 Cần phụ huynh chấm: ' : '🟡 Chưa làm: ';
 
     // ring
     const deg = Math.round((percent/100)*360);
@@ -1952,8 +3387,13 @@
       title = 'Đang chấm bài';
       line = 'Bé hãy làm bài và bấm "Nộp" ở từng câu. Với câu tự luận, phụ huynh bấm "Đúng/Chưa đúng" để xác nhận.';
     } else if(wrong === 0 && manual > 0){
-      title = 'Đã chấm phần tự động ⏳';
-      line = `Bé làm đúng ${correct}/${graded} câu chấm tự động, chưa sai câu nào. Còn ${manual} câu tự luận cần phụ huynh bấm "Đúng/Chưa đúng" để có kết quả đầy đủ.`;
+      if(manualPending === 0){
+        title = 'Đã chấm phần bé làm ⏳';
+        line = `Bé làm đúng ${correct}/${graded} câu đã làm, chưa sai câu nào. Còn ${manual} câu bé chưa trả lời – hãy làm nốt rồi bấm "Chấm tất cả" nhé.`;
+      } else {
+        title = 'Đã chấm phần tự động ⏳';
+        line = `Bé làm đúng ${correct}/${graded} câu chấm tự động, chưa sai câu nào. Còn ${manualPending} câu tự luận cần phụ huynh bấm "Đúng/Chưa đúng" để có kết quả đầy đủ.` + (autoEmpty > 0 ? ` Bé cũng chưa làm ${autoEmpty} câu.` : '');
+      }
     } else if(percent >= 90){
       title = 'Rất tốt! 🌟';
       line = `Bé làm đúng ${correct}/${total} câu (${percent}%). Bé nắm bài rất chắc, có thể thử mức nâng cao hoặc đổi đề mới để luyện thêm.`;
@@ -1967,7 +3407,13 @@
       title = 'Mình ôn lại nhé 🌱';
       line = `Bé làm đúng ${correct}/${total} câu (${percent}%). Đừng lo, hãy cùng bé xem lại phần đáp án/gợi ý và luyện thêm các dạng còn sai.`;
     }
-    if(manual > 0 && graded > 0 && !(wrong === 0 && manual > 0)) line += ` Có ${manual} câu cần phụ huynh xác nhận thêm.`;
+    if(manual > 0 && graded > 0 && !(wrong === 0 && manual > 0)){
+      const parts = [];
+      if(manualPending > 0) parts.push(`${manualPending} câu tự luận cần phụ huynh xác nhận`);
+      if(autoEmpty > 0) parts.push(`${autoEmpty} câu bé chưa làm`);
+      if(parts.length) line += ` Còn ${parts.join(' và ')}.`;
+      else line += ` Có ${manual} câu cần phụ huynh xác nhận thêm.`;
+    }
     $('resultTitle').textContent = title;
     $('resultLine').textContent = line;
 
@@ -1976,9 +3422,11 @@
     adviceList.innerHTML = '';
     const entries = Object.entries(wrongTags).sort((a,b)=>b[1]-a[1]);
     if(entries.length === 0 && wrong === 0){
-      $('adviceText').textContent = manual > 0
+      $('adviceText').textContent = manualPending > 0
         ? 'Chưa có câu sai nào được ghi nhận. Phụ huynh xác nhận các câu tự luận để có nhận xét chính xác hơn.'
-        : 'Bé không sai câu nào. Có thể chuyển sang mức "Nâng cao" hoặc tăng số câu để luyện thêm.';
+        : autoEmpty > 0
+          ? 'Bé chưa làm hết các câu. Hãy hoàn thành những câu còn lại rồi bấm "Chấm tất cả" để có nhận xét đầy đủ.'
+          : 'Bé không sai câu nào. Có thể chuyển sang mức "Nâng cao" hoặc tăng số câu để luyện thêm.';
     } else {
       $('adviceText').textContent = 'Dựa trên các câu chưa đúng, bé nên ôn lại các phần sau:';
       entries.forEach(([tag, count]) => {
@@ -2012,7 +3460,9 @@
     lines.push(`📚 KẾT QUẢ BÀI TẬP`);
     lines.push(`Lớp: ${GRADE_NAMES[grade]} | Môn: ${subName} | ${modeLabel}`);
     lines.push(`Kết quả: ${correct}/${total} câu đúng (${percent})`);
-    lines.push(`Đúng: ${correct} | Sai: ${wrong} | Cần phụ huynh chấm: ${manual}`);
+    const manualLabelEl = $('statManualLabel');
+    const manualLabel = manualLabelEl ? manualLabelEl.textContent.trim().replace(/^[^\p{L}]+/u, '') : 'Cần phụ huynh chấm:';
+    lines.push(`Đúng: ${correct} | Sai: ${wrong} | ${manualLabel} ${manual}`);
     const adviceItems = Array.from($('adviceList').querySelectorAll('li')).map(li=>li.textContent.trim()).filter(Boolean);
     if(adviceItems.length){
       lines.push('');
@@ -2149,6 +3599,13 @@
   // ---------- Trợ giúp khi không giải được ----------
   function relatedLessonsFor(subject, tag){
     const out = [];
+    if(subject === 'tu-duy'){
+      const meta = THINK_META[tag];
+      const grp = meta ? thinkingGroupById(meta.group) : null;
+      out.push({title: (meta && meta.name) || 'Bài luyện tư duy'});
+      if(grp) out.push({title: 'Nhóm kỹ năng: ' + grp.name});
+      return out;
+    }
     if(subject === 'tieng-anh'){
       const label = VOCAB_LABEL[tag];
       if(label) out.push({title: 'Từ vựng: ' + label});
@@ -2185,6 +3642,12 @@
     const subject = q._subject || state.subject;
     const text = String(q.text || '');
     const lines = [];
+    // Câu tư duy: dùng đúng các bước phương pháp riêng (không chứa số liệu/đáp án).
+    if(q._thinking || subject === 'tu-duy'){
+      const steps = Array.isArray(q.steps) && q.steps.length ? q.steps.slice() : ['Đọc kỹ đề, gạch chân dữ kiện quan trọng và câu hỏi.', 'Vẽ sơ đồ hoặc tóm tắt đề ra nháp.', 'Thử một hướng suy luận, rồi kiểm tra lại với mọi dữ kiện.'];
+      steps.push('Bé tự làm hết các bước rồi bấm "Nộp" để xem kết quả có đúng không nhé.');
+      return steps;
+    }
     const m = text.match(/(\d[\d\s.,]*)\s*([+\-×x*:])\s*(\d[\d\s.,]*)\s*=?\s*\?/);
     if(m){
       const op = m[2];
@@ -2215,7 +3678,8 @@
     const subject = q._subject || state.subject;
     const grade = q._grade || state.grade;
     const tag = q._genKey || '';
-    const week = findWeekForTag(grade, subject, tag);
+    const isThink = q._thinking || subject === 'tu-duy';
+    const week = isThink ? 0 : findWeekForTag(grade, subject, tag);
     const weekInfo = week ? getWeekEntry(grade, subject, week) : null;
     const lessons = relatedLessonsFor(subject, tag);
     return `<div class="help-item help-hint">
@@ -2230,7 +3694,8 @@
         <strong>📖 Bài học liên quan</strong>
         ${lessons.length ? `<ul>${lessons.map(l => `<li>${escapeHtml(l.title)}</li>`).join('')}</ul>` : '<p>Dạng bài luyện tập tổng hợp.</p>'}
         ${weekInfo ? `<p>Kiến thức này có ở <strong>Tuần ${week}</strong>: ${escapeHtml(weekInfo.topic)}.</p>` : ''}
-        <button type="button" class="mini-btn" data-action="open-lesson" data-index="${q._idx || 0}">📖 Mở bài học</button>
+        ${isThink ? '<p>Đây là bài luyện tư duy: xem mẹo suy luận chung ở tab <b>Tư duy</b>.</p>' : ''}
+        <button type="button" class="mini-btn" data-action="open-lesson" data-index="${q._idx || 0}">${isThink ? '🧠 Xem mẹo tư duy' : '📖 Mở bài học'}</button>
       </div>`;
   }
   function toggleHelp(index){
@@ -2252,11 +3717,18 @@
     state.lastQuestions = questions;
     state.lastFocus = focus;
 
-    const modeLabel = mode==='week' ? `Tuần ${week}` : mode==='topic' ? `Chủ đề: ${state.topic}` : mode==='exam-hk1' ? 'Ôn thi Học kỳ 1' : mode==='exam-hk2' ? 'Ôn thi Học kỳ 2' : 'Ôn cuối năm';
-    const subName = SUBJECTS[subject] || subject;
-    $('paperSub').textContent = `${GRADE_NAMES[grade]} • ${subName} • ${modeLabel}`;
+    const isThink = state.paperKind === 'thinking';
+    const thinkGrade = clamp(parseInt((state.thinking && state.thinking.grade), 10) || grade, 1, 5);
+    const headGrade = isThink ? thinkGrade : grade;
+    const modeLabel = isThink
+      ? thinkingLevelLabel(state.thinking && state.thinking.level)
+      : mode==='week' ? `Tuần ${week}` : mode==='topic' ? `Chủ đề: ${state.topic}` : mode==='exam-hk1' ? 'Ôn thi Học kỳ 1' : mode==='exam-hk2' ? 'Ôn thi Học kỳ 2' : 'Ôn cuối năm';
+    const subName = isThink ? 'Tư duy' : (SUBJECTS[subject] || subject);
+    $('paperSub').textContent = `${GRADE_NAMES[headGrade]} • ${subName} • ${modeLabel}`;
     $('focusText').textContent = focus;
-    $('worksheetMeta').textContent = `${GRADE_NAMES[grade]} • ${subName} • ${modeLabel} • ${questions.length} câu`;
+    $('worksheetMeta').textContent = `${GRADE_NAMES[headGrade]} • ${subName} • ${modeLabel} • ${questions.length} câu`;
+    const wsTitle = $('worksheet-title');
+    if(wsTitle) wsTitle.textContent = isThink ? 'Đề thử thách tư duy của bé' : 'Đề bài của bé';
     $('totalScore').textContent = String(questions.length);
     $('scoreInline').textContent = '____';
 
@@ -2264,13 +3736,14 @@
     list.innerHTML = '';
     questions.forEach((q, i) => {
       const li = document.createElement('li');
-      li.className = 'question-item';
+      li.className = 'question-item' + (q._subject === 'tu-duy' ? ' is-thinking' : '');
       li.dataset.index = String(i);
       const manual = isManualQuestion(q);
       q._idx = i;
+      const tagLabel = q._subject === 'tu-duy' ? '🧠 ' + (q.tag || 'Tư duy') : (q.tag || '');
       li.innerHTML = `
         <p class="q-text">${escapeHtml(q.text)}</p>
-        <span class="q-tag">${escapeHtml(q.tag || '')}</span>
+        <span class="q-tag">${escapeHtml(tagLabel)}</span>
         <div class="answer-row">
           <label class="answer-label" for="ans-${i}">Trả lời:</label>
           <input class="answer-input" id="ans-${i}" type="text" placeholder="${manual ? 'Nhập câu trả lời...' : 'Nhập đáp án...'}" autocomplete="off" />
@@ -2282,7 +3755,7 @@
           <button type="button" class="mark-correct" data-action="correct" data-index="${i}">Đúng</button>
           <button type="button" class="mark-wrong" data-action="wrong" data-index="${i}">Chưa đúng</button>
         </div>
-        <div class="q-answer"><span class="ans-label">Đáp án / gợi ý:</span> ${escapeHtml(q.answer || '—')}</div>
+        <div class="q-answer"><span class="ans-label">${q.explain ? 'Đáp án / lời giải:' : 'Đáp án / gợi ý:'}</span> ${escapeHtml(q.answer || '—')}${q.explain ? `<div class="q-explain">${escapeHtml(q.explain)}</div>` : ''}</div>
         <div class="q-help">
           <button type="button" class="q-help-toggle" id="helpToggle-${i}" data-action="help" data-index="${i}" aria-expanded="false" aria-controls="helpBody-${i}">🆘 Không giải được? Xem hướng dẫn</button>
           <div class="q-help-body hidden" id="helpBody-${i}"></div>
@@ -2362,6 +3835,8 @@
   }
 
   function regenerate(){
+    state.paperKind = 'subject';
+    if(state.thinking) state.thinking.tag = '';
     readControls();
     renderWorksheet();
     renderVocabPanel();
@@ -2414,8 +3889,32 @@
     if(tabExercise) tabExercise.addEventListener('click', () => switchView('exercise'));
     const tabProgress = $('tabProgress');
     if(tabProgress) tabProgress.addEventListener('click', () => switchView('progress'));
+    const tabThinking = $('tabThinking');
+    if(tabThinking) tabThinking.addEventListener('click', () => switchView('thinking'));
     const startPracticeBtn = $('startPracticeBtn');
     if(startPracticeBtn) startPracticeBtn.addEventListener('click', regenerate);
+
+    // tư duy: chọn nhóm, tạo đề tư duy
+    const thinkingGroupsEl = $('thinkingGroups');
+    if(thinkingGroupsEl) thinkingGroupsEl.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-tg]');
+      if(!card) return;
+      state.thinking.group = card.getAttribute('data-tg') || 'mix';
+      const sel = $('thinkingGroup'); if(sel) sel.value = state.thinking.group;
+      renderThinkingView();
+    });
+    const startThinkingBtn = $('startThinkingBtn');
+    if(startThinkingBtn) startThinkingBtn.addEventListener('click', () => startThinking());
+    const thinkingMixBtn = $('thinkingMixBtn');
+    if(thinkingMixBtn) thinkingMixBtn.addEventListener('click', () => { state.thinking.group = 'mix'; startThinking({group: 'mix'}); });
+    ['thinkingGrade', 'thinkingGroup', 'thinkingLevel', 'thinkingCount'].forEach(id => {
+      const el = $(id);
+      if(el) el.addEventListener('change', () => {
+        state.thinking.touched = true;
+        syncThinkingStateFromControls();
+        if(id === 'thinkingGrade' || id === 'thinkingGroup') renderThinkingView();
+      });
+    });
 
     // hồ sơ học tập
     const accountBtn = $('accountBtn');
@@ -2490,6 +3989,11 @@
     // bài học: nghe phát âm, ghép câu, luyện dạng kiến thức
     const lessonContentEl = $('lessonContent');
     if(lessonContentEl) lessonContentEl.addEventListener('click', (e) => {
+      const thinkJump = e.target.closest('[data-open-thinking]');
+      if(thinkJump){
+        startThinking({ group: thinkJump.getAttribute('data-open-thinking') || 'mix', grade: state.grade });
+        return;
+      }
       const speak = e.target.closest('[data-speak]');
       if(speak){ speakWord(speak.getAttribute('data-speak'), speak); return; }
       const practice = e.target.closest('[data-practice-tag]');
@@ -2560,7 +4064,8 @@
       else if(action === 'help') toggleHelp(idx);
       else if(action === 'open-lesson'){
         const q = state.lastQuestions[idx];
-        openLessonFor(q && q._subject ? q._subject : state.subject, q && q._grade ? q._grade : state.grade, q ? q._genKey : '');
+        if(q && q._subject === 'tu-duy') openThinkingGuide(q._group || 'mix');
+        else openLessonFor(q && q._subject ? q._subject : state.subject, q && q._grade ? q._grade : state.grade, q ? q._genKey : '');
       }
     });
 
@@ -2699,6 +4204,65 @@
       'lesson-study');
   }
 
+  // Thử thách tư duy mở (không chấm tự động) đặt trong mỗi bài học môn chính.
+  const THINK_CHALLENGES = {
+    toan: {
+      low: [
+        'Tự nghĩ ra một dãy số có quy luật (ví dụ mỗi lần thêm 3) rồi đố người thân đoán số tiếp theo. Giải thích vì sao quy luật của em đúng với mọi số trong dãy.',
+        'Tìm một cách khác để tính 8 + 7 mà không nhớ sẵn kết quả (gợi ý: làm tròn lên 10 rồi bớt đi). Nói to từng bước suy nghĩ của em.',
+        'Vẽ 3 hình vuông bằng nhau ghép liền thành một hàng. Hình chữ nhật mới có chu vi lớn hơn hay nhỏ hơn tổng chu vi 3 hình vuông rời? Vì sao?'
+      ],
+      high: [
+        'Tự soạn một bài toán có kết quả cuối cùng là 24, trong đó phải dùng ít nhất một phép nhân và một phép trừ. Giải thích cách làm ngược để kiểm tra lại kết quả.',
+        'Có 8 con vừa gà vừa thỏ, đếm được tất cả 22 cái chân. Hãy giải thích cách tìm số gà, số thỏ bằng hai cách khác nhau (giả thiết tạm và vẽ sơ đồ).',
+        'Một hình vuông cạnh 6 cm được cắt bớt mỗi cạnh 2 cm. Chu vi giảm đi bao nhiêu? Nếu cạnh ban đầu là 10 cm thì câu trả lời có thay đổi không? Vì sao?'
+      ],
+      groups: ['quy-luat', 'toan-tu-duy', 'hinh-hoc', 'suy-luan']
+    },
+    'tieng-viet': {
+      low: [
+        'Tìm 3 đồ vật trong phòng em, xếp chúng thành hai nhóm (đồ dùng học tập và đồ vật khác) rồi giải thích vì sao em xếp như vậy.',
+        'Đọc một câu chuyện ngắn, tự đặt 2 câu hỏi "Vì sao?" về nhân vật rồi thử trả lời bằng chi tiết trong truyện.',
+        'Viết một câu ngắn, sau đó đổi chỗ hai từ trong câu và đọc to lên. Nghĩa của câu thay đổi thế nào?'
+      ],
+      high: [
+        'Chọn một câu tục ngữ em biết, giải thích nghĩa bóng của nó và kể một tình huống thực tế có thể dùng câu đó.',
+        'Viết hai câu về cùng một cảnh: một câu tả cảnh, một câu nói cảm xúc của em. Gạch dưới những từ thể hiện cảm xúc.',
+        'Vì sao cùng tả cơn mưa mà có câu văn hay, có câu nhàm chán? Thử viết lại một câu cho sinh động hơn bằng một hình ảnh so sánh.'
+      ],
+      groups: ['ngon-ngu', 'suy-luan', 'quy-luat']
+    },
+    'tieng-anh': {
+      low: [
+        'Nhìn quanh phòng, tìm 3 đồ vật em biết tên tiếng Anh, xếp chúng thành nhóm và đặt một câu ngắn cho mỗi đồ vật.',
+        'Dùng mẫu câu "Is this a ...?" để hỏi về 3 đồ vật quanh em và tự trả lời "Yes, it is." hoặc "No, it isn\'t."',
+        'Tìm thật nhiều từ tiếng Anh có cùng chữ cái đầu (ví dụ: book, bag, ball) rồi đọc to từng từ.'
+      ],
+      high: [
+        'Viết hai câu tiếng Anh về một người thân (tuổi, nghề nghiệp hoặc sở thích), sau đó đổi thành câu hỏi để bạn khác trả lời.',
+        'Cho câu "I like cats." Hãy thay một từ để câu vẫn đúng ngữ pháp và hợp lý nhất về nghĩa; giải thích vì sao em chọn từ đó.',
+        'Chọn 3 từ tiếng Anh thuộc hai nhóm khác nhau, rồi giải thích bằng tiếng Việt vì sao từ còn lại khác nhóm với hai từ kia.'
+      ],
+      groups: ['english', 'ngon-ngu', 'suy-luan']
+    }
+  };
+  function thinkingChallengeBlock(subject){
+    const cfg = THINK_CHALLENGES[subject];
+    if(!cfg) return '';
+    const grade = state.grade || 2;
+    const prompts = grade <= 2 ? cfg.low : cfg.high;
+    const btns = cfg.groups.map(id => {
+      const g = thinkingGroupById(id);
+      return g ? `<button type="button" class="mini-btn thinking-jump" data-open-thinking="${g.id}">${g.icon} ${escapeHtml(g.name)}</button>` : '';
+    }).join('');
+    return lessonBlock('Thử thách tư duy – Vận dụng &amp; lập luận',
+      `<p class="challenge-lead">Không cần tính thật nhanh – hãy <strong>vẽ sơ đồ, giải thích vì sao và tìm cách làm khác</strong>. Ba thử thách dưới đây luyện đúng kiểu tư duy mà đề kiểm tra mới khuyến khích:</p>
+       <ol class="challenge-list">${prompts.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ol>
+       <p class="challenge-more"><strong>Muốn luyện thêm?</strong> Mở đề thử thách tư duy riêng (có gợi ý và cách giải từng bước, không lộ đáp án):</p>
+       <div class="challenge-actions">${btns}</div>`,
+      'lesson-challenge');
+  }
+
   function practiceBtnHtml(lesson, subject){
     if (!lesson.tag) return '';
     return `<button type="button" class="mini-btn practice-btn" data-practice-tag="${escapeHtml(lesson.tag)}" data-practice-subject="${escapeHtml(subject)}" data-practice-grade="${state.grade}">✏️ Luyện dạng này</button>`;
@@ -2731,8 +4295,9 @@
           `<p>${escapeHtml(focus)}</p>
            <p>Bé đọc lại phần này trong sách giáo khoa, sau đó chuyển sang mục <strong>Bài tập</strong> để luyện.</p>`,
           'lesson-goal'),
+        thinkingChallengeBlock(subject),
         programBlock(subject, state.grade)
-      ];
+      ].filter(Boolean);
     }
 
     const main = lessons[0];
@@ -2750,6 +4315,9 @@
     blocks.push(lessonBlock('Ví dụ mẫu', exampleHtml(main.example), 'lesson-example'));
     blocks.push(lessonBlock('Lỗi thường gặp', `<p>${escapeHtml(main.mistake)}</p>`, 'lesson-mistake'));
     blocks.push(lessonBlock('Mẹo nhớ nhanh', `<p>${escapeHtml(main.tip)}</p>`, 'lesson-tip'));
+
+    const challenge = thinkingChallengeBlock(subject);
+    if (challenge) blocks.push(challenge);
 
     if (extras.length){
       blocks.push(`<article class="lesson-block lesson-more">
@@ -2894,6 +4462,8 @@
         '<p>Nghe – nhắc lại 3 lần – đặt 1 câu với từ mới. Mỗi tối che nghĩa tiếng Việt và đoán lại 5 từ, từ nào quên thì đánh dấu để ôn tiếp.</p>',
         'lesson-tip'));
     }
+    const challengeEn = thinkingChallengeBlock('tieng-anh');
+    if (challengeEn) blocks.push(challengeEn);
     blocks.push(programBlock('tieng-anh', state.grade));
     return blocks;
   }
@@ -2990,8 +4560,8 @@
   }
 
   function switchView(view){
-    const tabs = {lesson: 'tabLesson', exercise: 'tabExercise', progress: 'tabProgress'};
-    const panels = {lesson: 'lessonView', exercise: 'exerciseView', progress: 'progressView'};
+    const tabs = {lesson: 'tabLesson', exercise: 'tabExercise', thinking: 'tabThinking', progress: 'tabProgress'};
+    const panels = {lesson: 'lessonView', exercise: 'exerciseView', thinking: 'thinkingView', progress: 'progressView'};
     Object.keys(tabs).forEach(v => {
       const tab = $(tabs[v]);
       const panel = $(panels[v]);
@@ -3001,6 +4571,150 @@
     });
     currentView = view;
     if(view === 'progress') renderProgress();
+    if(view === 'thinking') renderThinkingView();
+  }
+
+  // ---------- Tư duy: màn hình chọn nhóm & mẹo suy luận ----------
+  const THINK_METHOD_STEPS = [
+    'Đọc đề 2 lần, gạch dưới dữ kiện quan trọng và câu hỏi.',
+    'Tóm tắt đề bằng sơ đồ, bảng hoặc hình vẽ ra nháp.',
+    'Thử một hướng suy luận và nói to lý do vì sao chọn hướng đó.',
+    'Kiểm tra lại kết quả với tất cả dữ kiện – nếu mâu thuẫn thì thử hướng khác.'
+  ];
+  const THINK_GROUP_TIPS = {
+    'quy-luat': [
+      'Thử hiệu của hai số liền nhau trước; nếu hiệu không đều, thử xem số sau gấp mấy lần số trước.',
+      'Dãy dài có thể là hai dãy đan xen: tách các vị trí lẻ và các vị trí chẵn ra xem riêng.',
+      'Quy luật tìm được phải đúng với TẤT CẢ các số trong dãy, không chỉ một vài cặp.',
+      'Với bảng số: tìm quy luật theo hàng trước, rồi kiểm tra lại theo cột.'
+    ],
+    'suy-luan': [
+      'Vẽ bảng hoặc sơ đồ: mỗi đối tượng một hàng, mỗi khả năng một cột, rồi loại dần.',
+      'Câu hỏi "chắc chắn ít nhất": hãy tưởng tượng tình huống xui nhất rồi cộng thêm 1.',
+      'Với "hễ A thì B": có A thì chắc chắn có B; không có B thì chắc chắn không có A; các trường hợp khác chưa kết luận được.',
+      'Bài toán tuổi: hiệu số tuổi của hai người không thay đổi theo thời gian.'
+    ],
+    'toan-tu-duy': [
+      'Bài toán cho kết quả cuối và hỏi số ban đầu: làm phép tính ngược theo đúng thứ tự ngược lại.',
+      'Gặp hai loại con/đồ vật với tổng số và tổng chân (bánh): dùng giả thiết tạm – giả sử tất cả cùng một loại.',
+      'Tổng – hiệu ẩn: bớt phần hơn để hai số bằng nhau rồi chia đôi.',
+      'Luôn thử lại bằng cách thay đáp án vừa tìm vào đề bài.'
+    ],
+    'hinh-hoc': [
+      'Đếm có hệ thống theo kích thước hoặc theo hướng để không bỏ sót và không đếm trùng.',
+      'Vẽ hình ra nháp và đánh dấu từng phần được tính.',
+      'Tưởng tượng thao tác gấp/cắt từng bước; chú ý số lớp giấy hoặc các cạnh bị mất đi.',
+      'Khối lập phương được sơn: phân loại khối nhỏ theo vị trí – ở góc, dọc cạnh, giữa mặt hay ở lõi.'
+    ],
+    'ngon-ngu': [
+      'Xác định quan hệ giữa các từ: cùng nhóm nghĩa, trái nghĩa, gần nghĩa, hay quan hệ đồ vật – hành động.',
+      'Với câu đố: gạch từng chi tiết và loại phương án không khớp với chi tiết đó.',
+      'Với tục ngữ, thành ngữ: đọc to để nghe vần và cặp từ đối nhau.',
+      'Với cặp từ tương tự: phát biểu quan hệ thành một câu rồi áp dụng đúng quan hệ đó cho cặp còn lại.'
+    ],
+    'english': [
+      'Đọc to câu hỏi tiếng Anh, gạch từ khóa rồi dịch nhanh ý chính sang tiếng Việt.',
+      'Với câu hỏi nhóm từ: dịch cả bốn từ rồi tìm điểm chung của ba từ.',
+      'Với câu đố: tìm từ khóa chỉ đặc điểm (tiếng kêu, màu sắc, thức ăn, nơi sống...).',
+      'Với toán đố nhỏ: chú ý các từ như "more", "left", "altogether", "times as many as" để chọn phép tính.'
+    ]
+  };
+
+  function thinkingGroupCardsHtml(){
+    const th = state.thinking || {};
+    const cards = [];
+    cards.push(`<button type="button" class="tg-card tg-mix${th.group === 'mix' ? ' active' : ''}" data-tg="mix">
+        <span class="tg-icon" aria-hidden="true">🎲</span>
+        <span class="tg-body"><strong>Tổng hợp nhiều nhóm</strong><span>Trộn đều các nhóm kỹ năng phù hợp với lớp đã chọn – mỗi câu một kiểu suy luận.</span></span>
+      </button>`);
+    THINK_GROUPS.forEach(g => {
+      const count = Object.keys(THINK_META).filter(t => THINK_META[t].group === g.id).length;
+      cards.push(`<button type="button" class="tg-card${th.group === g.id ? ' active' : ''}" data-tg="${g.id}">
+          <span class="tg-icon" aria-hidden="true">${g.icon}</span>
+          <span class="tg-body"><strong>${escapeHtml(g.name)}</strong><span>${escapeHtml(g.desc)}</span><span class="tg-skills">${g.skills.map(s => `<em>${escapeHtml(s)}</em>`).join('')}</span><span class="tg-count">${count} dạng bài</span></span>
+        </button>`);
+    });
+    return cards.join('');
+  }
+  function thinkingGuideHtml(){
+    const th = state.thinking || {};
+    const active = th.group && th.group !== 'mix' ? thinkingGroupById(th.group) : null;
+    const method = `<div class="tg-method"><h3>🧭 Quy trình 4 bước giải mọi bài tư duy</h3><ol>${THINK_METHOD_STEPS.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol></div>`;
+    const guideFor = (g) => `<article class="tg-guide-item">
+        <h3>${g.icon} ${escapeHtml(g.name)}</h3>
+        <p class="tg-guide-desc">${escapeHtml(g.desc)}</p>
+        <p class="tg-guide-skills"><strong>Kỹ năng rèn:</strong> ${g.skills.map(s => escapeHtml(s)).join(' • ')}</p>
+        <ul>${(THINK_GROUP_TIPS[g.id] || []).map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
+      </article>`;
+    const list = active ? guideFor(active) : THINK_GROUPS.map(guideFor).join('');
+    return method + `<div class="tg-guide-list">${list}</div>`;
+  }
+  function renderThinkingView(){
+    if(!state.thinking) state.thinking = {grade: state.grade || 2, group: 'mix', level: 'mixed', count: 10};
+    const th = state.thinking;
+    // Lần đầu mở tab: lấy sẵn lớp bé đang chọn ở tab Bài tập để khỏi phải chọn lại.
+    if(!th.touched && state.grade) th.grade = state.grade;
+    th.grade = clamp(parseInt(th.grade, 10) || 2, 1, 5);
+    const gSel = $('thinkingGrade'); if(gSel) gSel.value = String(th.grade);
+    const grSel = $('thinkingGroup');
+    if(grSel && !grSel.getAttribute('data-filled')){
+      try {
+        grSel.innerHTML = '';
+        const all = document.createElement('option');
+        all.value = 'mix'; all.textContent = '🎲 Tổng hợp nhiều nhóm';
+        grSel.appendChild(all);
+        THINK_GROUPS.forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g.id; opt.textContent = g.icon + ' ' + g.name;
+          grSel.appendChild(opt);
+        });
+        grSel.setAttribute('data-filled', '1');
+      } catch(e) {}
+    }
+    if(grSel) grSel.value = th.group || 'mix';
+    const lSel = $('thinkingLevel'); if(lSel) lSel.value = th.level || 'mixed';
+    const cSel = $('thinkingCount'); if(cSel) cSel.value = String(th.count || 10);
+    const wrap = $('thinkingGroups');
+    if(wrap) wrap.innerHTML = thinkingGroupCardsHtml();
+    const guide = $('thinkingGuide');
+    if(guide) guide.innerHTML = thinkingGuideHtml();
+  }
+  function syncThinkingStateFromControls(){
+    if(!state.thinking) state.thinking = {grade: state.grade || 2, group: 'mix', level: 'mixed', count: 10};
+    const th = state.thinking;
+    const g = $('thinkingGrade'); if(g && g.value) th.grade = clamp(parseInt(g.value, 10) || th.grade, 1, 5);
+    const gr = $('thinkingGroup'); if(gr && gr.value) th.group = gr.value;
+    const lv = $('thinkingLevel'); if(lv && lv.value) th.level = lv.value;
+    const ct = $('thinkingCount'); if(ct && ct.value) th.count = clamp(parseInt(ct.value, 10) || th.count, 1, 40);
+    return th;
+  }
+  function startThinking(opts){
+    const o = opts || {};
+    if(!state.thinking) state.thinking = {grade: state.grade || 2, group: 'mix', level: 'mixed', count: 10};
+    const th = state.thinking;
+    th.touched = true;
+    const setSel = (id, val) => { const el = $(id); if(el) el.value = String(val); };
+    if(o.grade){ th.grade = clamp(parseInt(o.grade, 10) || th.grade, 1, 5); setSel('thinkingGrade', th.grade); }
+    if(o.group){ th.group = o.group; setSel('thinkingGroup', th.group); }
+    if(o.tag && THINK_META[o.tag]){ th.group = THINK_META[o.tag].group; setSel('thinkingGroup', th.group); }
+    if(o.level){ th.level = o.level; setSel('thinkingLevel', th.level); }
+    if(o.count){ th.count = clamp(parseInt(o.count, 10) || th.count, 1, 40); setSel('thinkingCount', th.count); }
+    th.tag = o.tag && THINK_GENS[o.tag] ? o.tag : '';
+    syncThinkingStateFromControls();
+    state.paperKind = 'thinking';
+    renderWorksheet();
+    switchView('exercise');
+    if(typeof window !== 'undefined' && window.innerWidth < 900){
+      const t = $('worksheet-title');
+      if(t && t.scrollIntoView) t.scrollIntoView({behavior:'smooth', block:'start'});
+    }
+  }
+  function openThinkingGuide(group){
+    if(!state.thinking) state.thinking = {grade: state.grade || 2, group: 'mix', level: 'mixed', count: 10};
+    if(group && (group === 'mix' || thinkingGroupById(group))) state.thinking.group = group;
+    switchView('thinking');
+    const card = $('thinkingGuideCard');
+    if(card && card.scrollIntoView) card.scrollIntoView({behavior:'smooth', block:'start'});
   }
 
   // ---------- Vocabulary & Pronunciation ----------
@@ -3121,7 +4835,7 @@
   // ---------- Hồ sơ học tập & tiến độ ----------
   const PROFILE_KEY = 'btth_profiles_v1';
   const AVATARS = ['🦉','🐱','🐶','🐰','🦊','🐼','🐸','🦄','🐯','🐨','🐵','🐧'];
-  const SUBJECT_ORDER = ['toan', 'tieng-viet', 'tieng-anh'];
+  const SUBJECT_ORDER = ['toan', 'tieng-viet', 'tieng-anh', 'tu-duy'];
   let PROFILE_DB = { version: 1, activeId: '', accounts: {} };
   let currentView = 'lesson';
   let authMode = 'login';
@@ -3615,7 +5329,9 @@
     if(!p || !q || !q._genKey) return;
     if(status !== 'correct' && status !== 'wrong' && status !== 'manual') return;
     if(status === 'manual' && !String(q._user || '').trim()) return;
-    const key = state.subject + '|' + state.grade + '|' + q._genKey;
+    const recSubject = q._subject || state.subject;
+    const recGrade = q._grade || state.grade;
+    const key = recSubject + '|' + recGrade + '|' + q._genKey;
     const st = p.tags[key] || (p.tags[key] = {seen:0, correct:0, wrong:0, manual:0, label:'', lastAt:0});
     const prev = q._rec;
     if(!prev) st.seen++;
@@ -3628,8 +5344,8 @@
     if(q.tag) st.label = q.tag;
     st.lastAt = Date.now();
     q._rec = {key: key, status: status};
-    if(state.mode === 'week'){
-      const wkey = state.subject + '|' + state.grade + '|' + state.week;
+    if(state.mode === 'week' && recSubject !== 'tu-duy' && !q._thinking){
+      const wkey = recSubject + '|' + recGrade + '|' + state.week;
       const ws = p.weeks[wkey] || (p.weeks[wkey] = {seen:0, correct:0, wrong:0});
       const wprev = q._recWeek;
       if(!wprev) ws.seen++;
@@ -3665,10 +5381,14 @@
       else if(q._result === 'manual') tally.manual++;
     });
     if(!tally.correct && !tally.wrong && !tally.manual) return;
-    const sig = state.subject + '|' + state.mode + '|' + state.week + '|' + qs.map(q => q._result || '-').join('');
+    const isThinking = qs.every(q => q._subject === 'tu-duy' || q._thinking);
+    const effSubject = isThinking ? 'tu-duy' : (qs[0]._subject || state.subject);
+    const effGrade = isThinking ? ((state.thinking && state.thinking.grade) || qs[0]._grade || state.grade) : (qs[0]._grade || state.grade);
+    const effMode = isThinking ? 'thinking' : state.mode;
+    const sig = effSubject + '|' + effMode + '|' + state.week + '|' + qs.map(q => q._result || '-').join('');
     if(p.lastSig === sig) return;
     p.lastSig = sig;
-    p.sessions.unshift(Object.assign({ts: Date.now(), subject: state.subject, grade: state.grade, mode: state.mode, week: state.week, topic: state.topic || ''}, tally));
+    p.sessions.unshift(Object.assign({ts: Date.now(), subject: effSubject, grade: effGrade, mode: effMode, week: state.week, topic: state.topic || ''}, tally));
     if(p.sessions.length > 60) p.sessions.length = 60;
     saveProfileDb();
   }
@@ -3719,6 +5439,7 @@
     return limit ? rows.slice(0, limit) : rows;
   }
   function lessonTitleFor(subject, tag){
+    if(subject === 'tu-duy') return (THINK_META[tag] && THINK_META[tag].name) || 'Luyện tư duy';
     if(subject === 'tieng-anh'){
       const keys = (EN_GUIDES.map || {})[tag] || [];
       if(keys.length && EN_GUIDES.guides[keys[0]]) return EN_GUIDES.guides[keys[0]].title;
@@ -3763,6 +5484,7 @@
     return last ? Math.min(35, last + 1) : 1;
   }
   function modeLabelOf(s){
+    if(s.mode === 'thinking') return 'Tư duy';
     if(s.mode === 'week') return 'Tuần ' + s.week;
     if(s.mode === 'topic') return 'Chủ đề' + (s.topic ? ': ' + s.topic : '');
     if(s.mode === 'exam-hk1') return 'Ôn HK1';
@@ -4181,6 +5903,12 @@
     regenerate();
   }
   function quickPractice(subject, grade, tag){
+    if(subject === 'tu-duy'){
+      state.grade = clamp(parseInt(grade, 10) || state.grade, 1, 5);
+      startThinking({grade: state.grade, tag: tag || '', count: Math.max(state.thinking.count || 10, 10)});
+      return;
+    }
+    state.paperKind = 'subject';
     $('gradeSelect').value = String(grade);
     $('subjectSelect').value = subject;
     const topic = tag ? findTopicForTag(grade, subject, tag) : '';
@@ -4203,6 +5931,11 @@
     regenerate();
   }
   function openLessonFor(subject, grade, tag){
+    if(subject === 'tu-duy'){
+      const meta = THINK_META[tag];
+      openThinkingGuide(meta ? meta.group : 'mix');
+      return;
+    }
     $('gradeSelect').value = String(grade);
     $('subjectSelect').value = subject;
     const topic = tag ? findTopicForTag(grade, subject, tag) : '';
@@ -4259,6 +5992,7 @@
     loadProfileDb();
     updateAccountUI();
     renderProgress();
+    renderThinkingView();
   }
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
